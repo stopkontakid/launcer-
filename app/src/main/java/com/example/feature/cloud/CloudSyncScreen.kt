@@ -56,6 +56,7 @@ import com.example.data.cloud.CloudSyncRepository
 import com.example.data.repository.AppContainer
 import com.example.ui.theme.LocalDDTokens
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 
@@ -69,10 +70,25 @@ fun CloudSyncScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    var authError by remember { mutableStateOf<String?>(null) }
+    val isFirebaseReady = remember(context) {
+        try {
+            FirebaseApp.getApps(context).isNotEmpty()
+        } catch (_: Exception) {
+            false
+        }
+    }
+    var currentUser by remember {
+        mutableStateOf(if (isFirebaseReady) Firebase.auth.currentUser else null)
+    }
+    var authError by remember {
+        mutableStateOf<String?>(
+            if (isFirebaseReady) null
+            else "Cloud Sync is unavailable in this build (google-services.json was not included)."
+        )
+    }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(isFirebaseReady) {
+        if (!isFirebaseReady) return@DisposableEffect onDispose {}
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
         }
@@ -80,8 +96,8 @@ fun CloudSyncScreen(
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    LaunchedEffect(Unit) {
-        if (currentUser == null) {
+    LaunchedEffect(isFirebaseReady) {
+        if (isFirebaseReady && currentUser == null) {
             attemptAutoSignIn(
                 context = context,
                 credentialManager = credentialManager,
