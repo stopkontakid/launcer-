@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_dd_launcher_art"
+        android:drawable="@drawable/ic_downhill_native_logo"
         android:gravity="center" />
 </layer-list>

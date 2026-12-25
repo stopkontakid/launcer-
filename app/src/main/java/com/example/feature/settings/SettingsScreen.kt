@@ -73,7 +73,6 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(tokens.background)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
@@ -96,8 +95,8 @@ fun SettingsScreen(
         ) {
             SettingsNavRow(
                 icon = Icons.Outlined.Memory,
-                title = "Emulator Center",
-                subtitle = "Detection, handoff mode, troubleshooting",
+                title = "Standalone Play! Core",
+                subtitle = "Native NDK status, BIOS & launch diagnostics",
                 onClick = onOpenEmulatorCenter,
                 testTag = "settings_emulator_center"
             )
@@ -244,6 +243,18 @@ fun SettingsScreen(
             )
             HorizontalDivider(color = tokens.divider)
             SettingsSwitchRow(
+                title = "Optical Caustics Dispersion",
+                checked = settings.causticsEnabled,
+                onCheckedChange = { scope.launch { container.preferences.setCausticsEnabled(it) } }
+            )
+            HorizontalDivider(color = tokens.divider)
+            SettingsSwitchRow(
+                title = "Liquid Droplet Press FX",
+                checked = settings.dropletFxEnabled,
+                onCheckedChange = { scope.launch { container.preferences.setDropletFxEnabled(it) } }
+            )
+            HorizontalDivider(color = tokens.divider)
+            SettingsSwitchRow(
                 title = "Reduced Transparency",
                 checked = settings.reducedTransparency,
                 onCheckedChange = { scope.launch { container.preferences.setReducedTransparency(it) } }
@@ -287,7 +298,7 @@ fun SettingsScreen(
         ) {
             Text("PRIVACY & OFFLINE FIRST", style = MaterialTheme.typography.labelSmall, color = tokens.accent)
             Text(
-                "Core launcher features work offline with no account required. If you enable optional Cloud Sync, only profile metadata, save index checksums, and appearance preferences are synced behind Google Sign-In. DD Launcher never uploads ISOs, raw save files, or controller hardware info.",
+                "Core launcher features work offline with no account required. If you enable optional Cloud Sync, only profile metadata, save index checksums, and appearance preferences are synced behind Google Sign-In. Downhill Native Android never uploads ISOs, BIOS files, raw save files, or controller hardware info.",
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.textSecondary
             )

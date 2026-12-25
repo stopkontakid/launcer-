@@ -46,19 +46,23 @@ enum class GraphicsPreset(val label: String, val summary: String) {
 }
 
 data class AppearanceSettings(
-    val themeMode: ThemeMode = ThemeMode.DARK,
-    val accentTheme: AccentTheme = AccentTheme.FACTORY_LIME,
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val accentTheme: AccentTheme = AccentTheme.TITANIUM_SILVER,
     val showArtwork: Boolean = true,
-    val backgroundDim: Float = 0.38f,
-    val glassTransparency: Float = 0.68f,
-    val blurIntensity: Float = 0.65f,
+    val backgroundDim: Float = 0.24f,
+    val glassTransparency: Float = 0.62f,
+    val blurIntensity: Float = 0.75f,
     val reducedTransparency: Boolean = false,
     val reducedMotion: Boolean = false,
     val animationSpeed: Float = 1.0f,
     val navigationStyle: NavigationStyle = NavigationStyle.FLOATING_CAPSULE,
     val activeGameId: Long? = null,
-    val activeEmulatorId: String = "nethersx2_aethersx2",
-    val selectedGraphicsPreset: GraphicsPreset = GraphicsPreset.BALANCED
+    val activeEmulatorId: String = "standalone_play_core",
+    val selectedGraphicsPreset: GraphicsPreset = GraphicsPreset.BALANCED,
+    val biosUri: String? = null,
+    val biosFileName: String? = null,
+    val causticsEnabled: Boolean = true,
+    val dropletFxEnabled: Boolean = true
 )
 
 data class GraphicsSettingRecommendation(

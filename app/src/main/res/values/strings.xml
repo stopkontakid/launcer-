@@ -1,12 +1,13 @@
 <resources>
-    <string name="app_name">DD Launcher</string>
-    <string name="hero_game_title">DOWNHILL\nDOMINATION</string>
-    <string name="platform_ps2">PLAYSTATION 2</string>
+    <string name="app_name">Downhill Native Android</string>
+    <string name="hero_game_title">DOWNHILL\nNATIVE</string>
+    <string name="platform_ps2">PLAYSTATION 2 • STANDALONE</string>
     <string name="action_play_game">Play Game</string>
     <string name="action_add_game">Add Game ISO</string>
+    <string name="action_add_bios">Select BIOS</string>
     <string name="action_saves">Saves</string>
     <string name="action_options">Options</string>
-    <string name="action_open_emulator">Open Emulator</string>
+    <string name="action_open_core">Core Status</string>
     <string name="action_import">Import</string>
     <string name="action_backup">Backup</string>
     <string name="nav_home">Home</string>
@@ -16,8 +17,8 @@
     <string name="nav_ai_studio">AI Studio</string>
     <string name="ai_isolation_badge">Offline-Isolated • Never reads ISOs or saves</string>
     <string name="empty_library_title">No Disc Image Linked</string>
-    <string name="empty_library_body">Select your Downhill Domination .iso file through Android\'s system file picker. Files stay in place and are never duplicated into app storage.</string>
-    <string name="emulator_missing_title">Emulator Not Detected</string>
-    <string name="emulator_guide_note">Recommended guide only — this emulator does not expose an external API for automatic settings injection.</string>
-    <string name="controller_mapping_note">Use the emulator\'s own controller settings to bind keys. This screen provides live Android hardware telemetry.</string>
+    <string name="empty_library_body">Select your Downhill Domination .iso file through Android\'s system file picker. Zero-copy /proc/self/fd access opens ISOs directly without duplicating gigabytes of data.</string>
+    <string name="emulator_missing_title">Standalone Play! Core Missing</string>
+    <string name="emulator_guide_note">Recommended reference profile for Play! native core tuning inside Downhill Native Android.</string>
+    <string name="controller_mapping_note">Physical Android gamepads automatically map to the embedded Play! core virtual DualShock pad during gameplay.</string>
 </resources>

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "DD Launcher"
+rootProject.name = "Downhill Native Android"
 
 include(":app")

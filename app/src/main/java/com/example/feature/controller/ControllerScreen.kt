@@ -58,7 +58,6 @@ fun ControllerScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(tokens.background)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -187,7 +186,7 @@ fun ControllerScreen(
         }
 
         Text(
-            text = "Note: Button mapping must be configured inside your emulator's Controller Settings. DD Launcher cannot remotely rewrite emulator bindings.",
+            text = "Connected Bluetooth and USB gamepads automatically feed inputs into Downhill Native Android's embedded Play! gameplay screen.",
             style = MaterialTheme.typography.bodySmall,
             color = tokens.textMuted
         )

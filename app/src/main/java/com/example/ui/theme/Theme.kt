@@ -29,6 +29,8 @@ import com.example.data.model.ThemeMode
 data class DDVisualTokens(
     val isDark: Boolean,
     val background: Color,
+    val backgroundTop: Color,
+    val backgroundBottom: Color,
     val secondaryBackground: Color,
     val surface: Color,
     val elevatedSurface: Color,
@@ -38,17 +40,21 @@ data class DDVisualTokens(
     val textMuted: Color,
     val accent: Color,
     val onAccent: Color,
+    val causticCyan: Color = CausticCyan,
+    val causticAmber: Color = CausticAmber,
     val warning: Color = StatusWarning,
     val error: Color = StatusError,
     val success: Color = StatusSuccess,
-    val glassTransparency: Float = 0.68f,
-    val blurIntensity: Float = 0.65f,
+    val glassTransparency: Float = 0.62f,
+    val blurIntensity: Float = 0.75f,
     val reducedTransparency: Boolean = false,
     val reducedMotion: Boolean = false,
     val animationSpeed: Float = 1.0f,
     val showArtwork: Boolean = true,
-    val backgroundDim: Float = 0.38f,
+    val backgroundDim: Float = 0.24f,
     val navigationStyle: NavigationStyle = NavigationStyle.FLOATING_CAPSULE,
+    val causticsEnabled: Boolean = true,
+    val dropletFxEnabled: Boolean = true,
     val supportsNativeBlur: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 ) {
     fun durationMs(baseMs: Int): Int {
@@ -60,25 +66,27 @@ data class DDVisualTokens(
 
 val LocalDDTokens = staticCompositionLocalOf {
     DDVisualTokens(
-        isDark = true,
-        background = ObsidianBackground,
-        secondaryBackground = ObsidianSecondaryBg,
-        surface = ObsidianSurface,
-        elevatedSurface = ObsidianElevatedSurface,
-        divider = ObsidianDivider,
-        textPrimary = ObsidianTextPrimary,
-        textSecondary = ObsidianTextSecondary,
-        textMuted = ObsidianTextMuted,
-        accent = StatusLime,
-        onAccent = ObsidianBackground
+        isDark = false,
+        background = LightBackground,
+        backgroundTop = LightBackgroundTop,
+        backgroundBottom = LightBackgroundBottom,
+        secondaryBackground = LightSecondaryBg,
+        surface = LightSurface,
+        elevatedSurface = LightElevatedSurface,
+        divider = LightDivider,
+        textPrimary = LightTextPrimary,
+        textSecondary = LightTextSecondary,
+        textMuted = LightTextMuted,
+        accent = TitaniumAnodized,
+        onAccent = Color.White
     )
 }
 
 private val DDShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp)
 )
 
 @Composable
@@ -94,14 +102,14 @@ fun DDLauncherTheme(
     }
 
     val rawAccent = Color(settings.accentTheme.colorHex)
-    val accent = if (!isDark && settings.accentTheme == AccentTheme.MONOCHROME) {
-        LightTextPrimary
-    } else if (!isDark && settings.accentTheme == AccentTheme.FACTORY_LIME) {
-        Color(0xFF7CA30A)
-    } else {
-        rawAccent
+    val accent = when {
+        !isDark && settings.accentTheme == AccentTheme.TITANIUM_SILVER -> TitaniumAnodized
+        !isDark && settings.accentTheme == AccentTheme.MONOCHROME -> TitaniumDeep
+        !isDark && settings.accentTheme == AccentTheme.FACTORY_LIME -> Color(0xFF5D7A00)
+        isDark && settings.accentTheme == AccentTheme.TITANIUM_SILVER -> TitaniumBright
+        else -> rawAccent
     }
-    val onAccent = if (accent.luminance() > 0.45f) Color(0xFF090B0E) else Color(0xFFF4F5F7)
+    val onAccent = if (accent.luminance() > 0.45f) Color(0xFF111419) else Color(0xFFF7F9FC)
 
     val context = LocalContext.current
     val systemAnimatorScale = runCatching {
@@ -117,6 +125,8 @@ fun DDLauncherTheme(
         DDVisualTokens(
             isDark = true,
             background = ObsidianBackground,
+            backgroundTop = ObsidianBackgroundTop,
+            backgroundBottom = ObsidianBackgroundBottom,
             secondaryBackground = ObsidianSecondaryBg,
             surface = ObsidianSurface,
             elevatedSurface = ObsidianElevatedSurface,
@@ -133,12 +143,16 @@ fun DDLauncherTheme(
             animationSpeed = settings.animationSpeed,
             showArtwork = settings.showArtwork,
             backgroundDim = settings.backgroundDim,
-            navigationStyle = settings.navigationStyle
+            navigationStyle = settings.navigationStyle,
+            causticsEnabled = settings.causticsEnabled,
+            dropletFxEnabled = settings.dropletFxEnabled
         )
     } else {
         DDVisualTokens(
             isDark = false,
             background = LightBackground,
+            backgroundTop = LightBackgroundTop,
+            backgroundBottom = LightBackgroundBottom,
             secondaryBackground = LightSecondaryBg,
             surface = LightSurface,
             elevatedSurface = LightElevatedSurface,
@@ -155,7 +169,9 @@ fun DDLauncherTheme(
             animationSpeed = settings.animationSpeed,
             showArtwork = settings.showArtwork,
             backgroundDim = settings.backgroundDim,
-            navigationStyle = settings.navigationStyle
+            navigationStyle = settings.navigationStyle,
+            causticsEnabled = settings.causticsEnabled,
+            dropletFxEnabled = settings.dropletFxEnabled
         )
     }
 
@@ -183,8 +199,8 @@ fun DDLauncherTheme(
             onPrimary = onAccent,
             primaryContainer = LightElevatedSurface,
             onPrimaryContainer = accent,
-            secondary = LightTextSecondary,
-            onSecondary = LightSurface,
+            secondary = TitaniumCore,
+            onSecondary = Color.White,
             background = LightBackground,
             onBackground = LightTextPrimary,
             surface = LightSurface,

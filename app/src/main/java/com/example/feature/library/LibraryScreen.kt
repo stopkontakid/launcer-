@@ -122,7 +122,6 @@ fun LibraryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(tokens.background)
             .statusBarsPadding()
             .padding(horizontal = 20.dp)
     ) {
@@ -219,7 +218,7 @@ fun LibraryScreen(
                             color = tokens.textPrimary
                         )
                         Text(
-                            text = "Select your Downhill Domination .iso file from internal or SD storage. DD Launcher keeps persistent URI references and never copies gigabytes of game data.",
+                            text = "Select your Downhill Domination .iso file from internal or SD storage. Downhill Native Android opens large ISOs zero-copy via /proc/self/fd/ without duplicating gigabytes of game data.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = tokens.textSecondary
                         )
@@ -320,7 +319,7 @@ fun LibraryScreen(
             title = { Text("Remove Launcher Profile?", color = tokens.textPrimary) },
             text = {
                 Text(
-                    "Removes \"${profile.displayName}\" from DD Launcher only. Your original file (${profile.fileName}) will NOT be deleted.",
+                    "Removes \"${profile.displayName}\" from Downhill Native Android only. Your original file (${profile.fileName}) will NOT be deleted.",
                     color = tokens.textSecondary
                 )
             },

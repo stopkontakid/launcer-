@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 private val Context.ddPrefsDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "dd_launcher_preferences"
+    name = "downhill_native_preferences"
 )
 
 class PreferencesDataStore(private val context: Context) {
@@ -36,18 +36,22 @@ class PreferencesDataStore(private val context: Context) {
         val ACTIVE_GAME_ID = longPreferencesKey("active_game_id")
         val ACTIVE_EMULATOR_ID = stringPreferencesKey("active_emulator_id")
         val GRAPHICS_PRESET = stringPreferencesKey("graphics_preset")
+        val BIOS_URI = stringPreferencesKey("bios_uri")
+        val BIOS_FILE_NAME = stringPreferencesKey("bios_file_name")
+        val CAUSTICS_ENABLED = booleanPreferencesKey("caustics_enabled")
+        val DROPLET_FX_ENABLED = booleanPreferencesKey("droplet_fx_enabled")
     }
 
     val settingsFlow: Flow<AppearanceSettings> = context.ddPrefsDataStore.data.map { prefs ->
         AppearanceSettings(
             themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
-                ?: ThemeMode.DARK,
+                ?: ThemeMode.LIGHT,
             accentTheme = prefs[Keys.ACCENT_THEME]?.let { runCatching { AccentTheme.valueOf(it) }.getOrNull() }
-                ?: AccentTheme.FACTORY_LIME,
+                ?: AccentTheme.TITANIUM_SILVER,
             showArtwork = prefs[Keys.SHOW_ARTWORK] ?: true,
-            backgroundDim = (prefs[Keys.BACKGROUND_DIM] ?: 0.38f).coerceIn(0f, 0.85f),
-            glassTransparency = (prefs[Keys.GLASS_TRANSPARENCY] ?: 0.68f).coerceIn(0.45f, 0.96f),
-            blurIntensity = (prefs[Keys.BLUR_INTENSITY] ?: 0.65f).coerceIn(0f, 1f),
+            backgroundDim = (prefs[Keys.BACKGROUND_DIM] ?: 0.24f).coerceIn(0f, 0.85f),
+            glassTransparency = (prefs[Keys.GLASS_TRANSPARENCY] ?: 0.62f).coerceIn(0.45f, 0.96f),
+            blurIntensity = (prefs[Keys.BLUR_INTENSITY] ?: 0.75f).coerceIn(0f, 1f),
             reducedTransparency = prefs[Keys.REDUCED_TRANSPARENCY] ?: false,
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
             animationSpeed = (prefs[Keys.ANIMATION_SPEED] ?: 1.0f).coerceIn(0.5f, 2.0f),
@@ -55,10 +59,14 @@ class PreferencesDataStore(private val context: Context) {
                 runCatching { NavigationStyle.valueOf(it) }.getOrNull()
             } ?: NavigationStyle.FLOATING_CAPSULE,
             activeGameId = prefs[Keys.ACTIVE_GAME_ID],
-            activeEmulatorId = prefs[Keys.ACTIVE_EMULATOR_ID] ?: DDDatabase.ID_NETHER_AETHER,
+            activeEmulatorId = prefs[Keys.ACTIVE_EMULATOR_ID] ?: "standalone_play_core",
             selectedGraphicsPreset = prefs[Keys.GRAPHICS_PRESET]?.let {
                 runCatching { GraphicsPreset.valueOf(it) }.getOrNull()
-            } ?: GraphicsPreset.BALANCED
+            } ?: GraphicsPreset.BALANCED,
+            biosUri = prefs[Keys.BIOS_URI],
+            biosFileName = prefs[Keys.BIOS_FILE_NAME],
+            causticsEnabled = prefs[Keys.CAUSTICS_ENABLED] ?: true,
+            dropletFxEnabled = prefs[Keys.DROPLET_FX_ENABLED] ?: true
         )
     }
 
@@ -116,18 +124,40 @@ class PreferencesDataStore(private val context: Context) {
         context.ddPrefsDataStore.edit { it[Keys.GRAPHICS_PRESET] = preset.name }
     }
 
+    suspend fun setBiosDocument(uri: String?, fileName: String?) {
+        context.ddPrefsDataStore.edit { prefs ->
+            if (uri.isNullOrBlank()) {
+                prefs.remove(Keys.BIOS_URI)
+                prefs.remove(Keys.BIOS_FILE_NAME)
+            } else {
+                prefs[Keys.BIOS_URI] = uri
+                prefs[Keys.BIOS_FILE_NAME] = fileName ?: "ps2_bios.bin"
+            }
+        }
+    }
+
+    suspend fun setCausticsEnabled(enabled: Boolean) {
+        context.ddPrefsDataStore.edit { it[Keys.CAUSTICS_ENABLED] = enabled }
+    }
+
+    suspend fun setDropletFxEnabled(enabled: Boolean) {
+        context.ddPrefsDataStore.edit { it[Keys.DROPLET_FX_ENABLED] = enabled }
+    }
+
     suspend fun resetAppearance() {
         context.ddPrefsDataStore.edit { prefs ->
-            prefs[Keys.THEME_MODE] = ThemeMode.DARK.name
-            prefs[Keys.ACCENT_THEME] = AccentTheme.FACTORY_LIME.name
+            prefs[Keys.THEME_MODE] = ThemeMode.LIGHT.name
+            prefs[Keys.ACCENT_THEME] = AccentTheme.TITANIUM_SILVER.name
             prefs[Keys.SHOW_ARTWORK] = true
-            prefs[Keys.BACKGROUND_DIM] = 0.38f
-            prefs[Keys.GLASS_TRANSPARENCY] = 0.68f
-            prefs[Keys.BLUR_INTENSITY] = 0.65f
+            prefs[Keys.BACKGROUND_DIM] = 0.24f
+            prefs[Keys.GLASS_TRANSPARENCY] = 0.62f
+            prefs[Keys.BLUR_INTENSITY] = 0.75f
             prefs[Keys.REDUCED_TRANSPARENCY] = false
             prefs[Keys.REDUCED_MOTION] = false
             prefs[Keys.ANIMATION_SPEED] = 1.0f
             prefs[Keys.NAVIGATION_STYLE] = NavigationStyle.FLOATING_CAPSULE.name
+            prefs[Keys.CAUSTICS_ENABLED] = true
+            prefs[Keys.DROPLET_FX_ENABLED] = true
         }
     }
 }

@@ -111,7 +111,6 @@ fun CloudSyncScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(tokens.background)
             .statusBarsPadding()
             .padding(horizontal = 20.dp)
     ) {

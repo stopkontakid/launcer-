@@ -1,0 +1,437 @@
+================================================================================
+PANDUAN TEKNIS & CONTOH KODE: MENGUBAH DD LAUNCHER MENJADI APLIKASI MANDIRI
+(STANDALONE EMBEDDED EMULATOR CORE - TANPA APLIKASI EKSTERNAL)
+================================================================================
+
+1. KONSEP ARSITEKTUR MANDIRI
+--------------------------------------------------------------------------------
+Untuk menghilangkan ketergantungan pada aplikasi eksternal (seperti NetherSX2/
+AetherSX2), kode sumber inti emulator open-source (seperti Play! atau PCSX2) 
+harus dikompilasi menjadi native library (.so) menggunakan Android NDK & CMake,
+lalu dihubungkan ke antarmuka DD Launcher menggunakan JNI (Java Native Interface).
+
+Struktur Folder Proyek Android:
+app/
+ └── src/
+      └── main/
+           ├── cpp/
+           │    ├── CMakeLists.txt
+           │    ├── jni_bridge.cpp
+           │    └── core_emulator/   <-- Letakkan source code Play! / PCSX2 di sini
+           ├── java/com/ddlauncher/
+           │    ├── core/
+           │    │    └── EmulatorCore.kt
+           │    └── ui/
+           │         └── GameplayActivity.kt
+           └── res/layout/
+                └── activity_gameplay.xml
+
+
+2. CONTOH FILE: CMakeLists.txt (app/src/main/cpp/CMakeLists.txt)
+--------------------------------------------------------------------------------
+cmake_minimum_required(VERSION 3.22.1)
+project("ps2core")
+
+# Library utama yang akan dimuat oleh DD Launcher
+add_library(
+    ps2core
+    SHARED
+    jni_bridge.cpp
+)
+
+# Tambahkan subdirektori source code core emulator Anda (contoh: Play! / PCSX2)
+# add_subdirectory(core_emulator)
+
+# Cari library bawaan Android NDK (Native Window untuk video, Log, OpenGL/Vulkan)
+find_library(log-lib log)
+find_library(android-lib android)
+find_library(gles3-lib GLESv3)
+find_library(vulkan-lib vulkan)
+
+target_link_libraries(
+    ps2core
+    # nama_target_core_emulator
+    ${log-lib}
+    ${android-lib}
+    ${gles3-lib}
+    ${vulkan-lib}
+)
+
+
+3. CONTOH FILE: jni_bridge.cpp (app/src/main/cpp/jni_bridge.cpp)
+--------------------------------------------------------------------------------
+#include <jni.h>
+#include <string>
+#include <thread>
+#include <atomic>
+#include <android/native_window.h>
+#include <android/native_window_jni.h>
+#include <android/log.h>
+
+#define LOG_TAG "DDLauncherCore"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+
+static ANativeWindow* g_window = nullptr;
+static std::atomic<bool> g_isRunning(false);
+static std::atomic<bool> g_isPaused(false);
+static std::thread g_emulationThread;
+
+// Fungsi loop emulasi yang berjalan di background thread terpisah dari UI
+void EmulationLoop(std::string isoPath) {
+    LOGI("Memulai thread emulasi untuk ISO: %s", isoPath.c_str());
+    
+    // [INTEGRASI CORE]: Panggil fungsi load ISO dari core emulator di sini
+    // Contoh: CoreEmulator::LoadISO(isoPath);
+
+    while (g_isRunning.load()) {
+        if (g_isPaused.load() || g_window == nullptr) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(16));
+            continue;
+        }
+
+        // [INTEGRASI CORE]: Jalankan 1 frame emulasi CPU & GPU
+        // Contoh: CoreEmulator::RunSingleFrame();
+    }
+
+    // [INTEGRASI CORE]: Bersihkan memori saat berhenti
+    // Contoh: CoreEmulator::Shutdown();
+    LOGI("Thread emulasi dihentikan.");
+}
+
+extern "C" {
+
+JNIEXPORT jboolean JNICALL
+Java_com_ddlauncher_core_EmulatorCore_initEngine(
+        JNIEnv* env, jobject thiz, jstring data_dir, jstring bios_path) {
+    const char* dataDirStr = env->GetStringUTFChars(data_dir, nullptr);
+    const char* biosPathStr = env->GetStringUTFChars(bios_path, nullptr);
+
+    LOGI("Inisialisasi Engine | DataDir: %s | BIOS: %s", dataDirStr, biosPathStr);
+    
+    // [INTEGRASI CORE]: Set folder penyimpanan Memory Card & muat file BIOS
+    // bool ok = CoreEmulator::Initialize(dataDirStr, biosPathStr);
+
+    env->ReleaseStringUTFChars(data_dir, dataDirStr);
+    env->ReleaseStringUTFChars(bios_path, biosPathStr);
+    return JNI_TRUE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_ddlauncher_core_EmulatorCore_attachSurface(
+        JNIEnv* env, jobject thiz, jobject surface) {
+    if (g_window != nullptr) {
+        ANativeWindow_release(g_window);
+    }
+    g_window = ANativeWindow_fromSurface(env, surface);
+    LOGI("Surface terpasang ke NativeWindow.");
+
+    // [INTEGRASI CORE]: Berikan g_window ke backend Vulkan / OpenGL ES emulator
+    // CoreEmulator::SetVideoSurface(g_window);
+}
+
+JNIEXPORT void JNICALL
+Java_com_ddlauncher_core_EmulatorCore_detachSurface(
+        JNIEnv* env, jobject thiz) {
+    // [INTEGRASI CORE]: Lepaskan surface dari renderer grafis
+    // CoreEmulator::SetVideoSurface(nullptr);
+
+    if (g_window != nullptr) {
+        ANativeWindow_release(g_window);
+        g_window = nullptr;
+    }
+    LOGI("Surface dilepas.");
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_ddlauncher_core_EmulatorCore_loadGame(
+        JNIEnv* env, jobject thiz, jstring iso_path) {
+    if (g_isRunning.load()) {
+        g_isRunning.store(false);
+        if (g_emulationThread.joinable()) {
+            g_emulationThread.join();
+        }
+    }
+
+    const char* isoStr = env->GetStringUTFChars(iso_path, nullptr);
+    std::string targetIso(isoStr);
+    env->ReleaseStringUTFChars(iso_path, isoStr);
+
+    g_isRunning.store(true);
+    g_isPaused.store(false);
+    g_emulationThread = std::thread(EmulationLoop, targetIso);
+    return JNI_TRUE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_ddlauncher_core_EmulatorCore_pauseGame(JNIEnv* env, jobject thiz) {
+    g_isPaused.store(true);
+}
+
+JNIEXPORT void JNICALL
+Java_com_ddlauncher_core_EmulatorCore_resumeGame(JNIEnv* env, jobject thiz) {
+    g_isPaused.store(false);
+}
+
+JNIEXPORT void JNICALL
+Java_com_ddlauncher_core_EmulatorCore_stopGame(JNIEnv* env, jobject thiz) {
+    g_isRunning.store(false);
+    if (g_emulationThread.joinable()) {
+        g_emulationThread.join();
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_ddlauncher_core_EmulatorCore_sendButtonEvent(
+        JNIEnv* env, jobject thiz, jint button_code, jboolean is_pressed) {
+    // [INTEGRASI CORE]: Teruskan status tombol PS2 (X, O, Kotak, Segitiga, dll)
+    // CoreEmulator::SetPadButton(button_code, is_pressed == JNI_TRUE);
+}
+
+} // extern "C"
+
+
+4. CONTOH FILE: EmulatorCore.kt (Jembatan Kotlin)
+--------------------------------------------------------------------------------
+package com.ddlauncher.core
+
+import android.view.Surface
+
+object EmulatorCore {
+    init {
+        System.loadLibrary("ps2core")
+    }
+
+    // Kode tombol standar PS2 untuk pemetaan input
+    const val BTN_CROSS = 0
+    const val BTN_CIRCLE = 1
+    const val BTN_SQUARE = 2
+    const val BTN_TRIANGLE = 3
+    const val BTN_DPAD_UP = 4
+    const val BTN_DPAD_DOWN = 5
+    const val BTN_DPAD_LEFT = 6
+    const val BTN_DPAD_RIGHT = 7
+    const val BTN_L1 = 8
+    const val BTN_R1 = 9
+    const val BTN_L2 = 10
+    const val BTN_R2 = 11
+    const val BTN_START = 12
+    const val BTN_SELECT = 13
+
+    external fun initEngine(dataDir: String, biosPath: String): Boolean
+    external fun attachSurface(surface: Surface)
+    external fun detachSurface()
+    external fun loadGame(isoPath: String): Boolean
+    external fun pauseGame()
+    external fun resumeGame()
+    external fun stopGame()
+    external fun sendButtonEvent(buttonCode: Int, isPressed: Boolean)
+}
+
+
+5. CONTOH FILE: GameplayActivity.kt (Layar Bermain & Overlay Tombol)
+--------------------------------------------------------------------------------
+package com.ddlauncher.ui
+
+import android.annotation.SuppressLint
+import android.os.Bundle
+import android.view.MotionEvent
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.View
+import android.widget.Button
+import androidx.appcompat.app.AppCompatActivity
+import com.ddlauncher.R
+import com.ddlauncher.core.EmulatorCore
+
+class GameplayActivity : AppCompatActivity(), SurfaceHolder.Callback {
+
+    private lateinit var gameSurfaceView: SurfaceView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_gameplay)
+
+        // Sembunyikan status bar & navigation bar (Fullscreen)
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        )
+
+        gameSurfaceView = findViewById(R.id.game_surface_view)
+        gameSurfaceView.holder.addCallback(this)
+
+        // Ambil path BIOS & ISO dari intent internal DD Launcher
+        val dataDir = filesDir.absolutePath
+        val biosPath = intent.getStringExtra("BIOS_PATH") ?: "$dataDir/bios/scph10000.bin"
+        val isoPath = intent.getStringExtra("ISO_PATH") ?: ""
+
+        // Inisialisasi engine & muat game langsung di dalam aplikasi ini
+        EmulatorCore.initEngine(dataDir, biosPath)
+        if (isoPath.isNotEmpty()) {
+            EmulatorCore.loadGame(isoPath)
+        }
+
+        setupVirtualControls()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupVirtualControls() {
+        // Hubungkan tombol virtual di layar ke fungsi JNI
+        bindButton(R.id.btn_cross, EmulatorCore.BTN_CROSS)
+        bindButton(R.id.btn_circle, EmulatorCore.BTN_CIRCLE)
+        bindButton(R.id.btn_square, EmulatorCore.BTN_SQUARE)
+        bindButton(R.id.btn_triangle, EmulatorCore.BTN_TRIANGLE)
+        bindButton(R.id.btn_start, EmulatorCore.BTN_START)
+        bindButton(R.id.btn_select, EmulatorCore.BTN_SELECT)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun bindButton(viewId: Int, buttonCode: Int) {
+        findViewById<Button>(viewId)?.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    EmulatorCore.sendButtonEvent(buttonCode, true)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    EmulatorCore.sendButtonEvent(buttonCode, false)
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        EmulatorCore.attachSurface(holder.surface)
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        // Tangani perubahan ukuran layar / rotasi jika diperlukan
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        EmulatorCore.detachSurface()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        EmulatorCore.pauseGame()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        EmulatorCore.resumeGame()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        EmulatorCore.stopGame()
+    }
+}
+
+
+6. CONTOH FILE: activity_gameplay.xml (Layout Layar & Overlay Tombol)
+--------------------------------------------------------------------------------
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <!-- Kanvas Render Video Game -->
+    <SurfaceView
+        android:id="@+id/game_surface_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Overlay Tombol Virtual di atas Layar Game -->
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="24dp">
+
+        <!-- Tombol Start & Select di Tengah Bawah -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentBottom="true"
+            android:layout_centerHorizontal="true"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_select"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginEnd="16dp"
+                android:alpha="0.6"
+                android:text="SELECT" />
+
+            <Button
+                android:id="@+id/btn_start"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:alpha="0.6"
+                android:text="START" />
+        </LinearLayout>
+
+        <!-- Tombol Aksi Kanan (Segitiga, Bulat, Silang, Kotak) -->
+        <RelativeLayout
+            android:layout_width="160dp"
+            android:layout_height="160dp"
+            android:layout_alignParentEnd="true"
+            android:layout_alignParentBottom="true">
+
+            <Button
+                android:id="@+id/btn_triangle"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:layout_centerHorizontal="true"
+                android:layout_alignParentTop="true"
+                android:alpha="0.6"
+                android:text="△" />
+
+            <Button
+                android:id="@+id/btn_cross"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:layout_centerHorizontal="true"
+                android:layout_alignParentBottom="true"
+                android:alpha="0.6"
+                android:text="✕" />
+
+            <Button
+                android:id="@+id/btn_square"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:layout_centerVertical="true"
+                android:layout_alignParentStart="true"
+                android:alpha="0.6"
+                android:text="□" />
+
+            <Button
+                android:id="@+id/btn_circle"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:layout_centerVertical="true"
+                android:layout_alignParentEnd="true"
+                android:alpha="0.6"
+                android:text="○" />
+        </RelativeLayout>
+
+    </RelativeLayout>
+</FrameLayout>
+
+
+7. RINGKASAN PERUBAHAN DI MENU UTAMA DD LAUNCHER
+--------------------------------------------------------------------------------
+- Hapus kode Intent pemanggil aplikasi luar (seperti package "xyz.aethersx2.android").
+- Ganti aksi tombol "Play" pada daftar game menjadi:
+  val intent = Intent(this, GameplayActivity::class.java).apply {
+      putExtra("ISO_PATH", selectedGame.isoPath)
+      putExtra("BIOS_PATH", savedBiosPath)
+  }
+  startActivity(intent)
+================================================================================

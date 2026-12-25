@@ -75,7 +75,6 @@ fun AiStudioScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(tokens.background)
             .statusBarsPadding()
             .imePadding()
             .padding(horizontal = 20.dp)
@@ -180,7 +179,7 @@ private fun CrewChatTab(
                             color = tokens.accent
                         )
                         Text(
-                            text = "Ask about NetherSX2 tuning, Downhill Domination lines, or Android storage troubleshooting. Deep mode uses High Thinking.",
+                            text = "Ask about Play! standalone core tuning, Downhill Domination lines, or Android storage troubleshooting. Deep mode uses High Thinking.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = tokens.textSecondary
                         )

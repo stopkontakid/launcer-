@@ -124,7 +124,6 @@ fun SavesScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(tokens.background)
             .statusBarsPadding()
             .padding(horizontal = 20.dp)
     ) {
@@ -433,7 +432,7 @@ fun SavesScreen(
             title = { Text("Delete Backup?", color = tokens.textPrimary) },
             text = {
                 Text(
-                    "Permanently removes \"${backup.displayName}\" from DD Launcher's local vault.",
+                    "Permanently removes \"${backup.displayName}\" from Downhill Native Android's local vault.",
                     color = tokens.textSecondary
                 )
             },

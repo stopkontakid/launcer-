@@ -43,6 +43,7 @@ import com.example.core.common.configureAppCheck
 import com.example.core.glass.FloatingGlassNavCapsule
 import com.example.core.glass.FloatingGlassNavRail
 import com.example.core.glass.NavDestination
+import com.example.core.glass.StudioBackdropCanvas
 import com.example.data.model.AppearanceSettings
 import com.example.data.repository.AppContainer
 import com.example.feature.aistudio.AiStudioScreen
@@ -155,11 +156,8 @@ private fun DDLauncherApp(
     val aiStudioVm: AiStudioViewModel = viewModel(factory = AiStudioViewModel.factory(context, container))
     val latestLaunch by container.emulatorRepository.latestLaunch.collectAsStateWithLifecycle(initialValue = null)
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(tokens.background)
-    ) {
+    StudioBackdropCanvas {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp && maxWidth > maxHeight
 
         val navHostContent: @Composable (PaddingValues) -> Unit = { bottomPad ->
@@ -273,5 +271,6 @@ private fun DDLauncherApp(
                 }
             }
         }
+    }
     }
 }

@@ -18,22 +18,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.core.common.FormatUtils
+import com.example.core.emulator.NativeCoreBridge
+import com.example.core.emulator.NativeCoreStatus
 import com.example.core.glass.GlassChip
 import com.example.core.glass.GlassContainer
 import com.example.core.glass.TactilePrimaryButton
@@ -42,7 +47,6 @@ import com.example.data.model.AppearanceSettings
 import com.example.data.model.GraphicsGuideCatalog
 import com.example.data.model.GraphicsPreset
 import com.example.data.repository.AppContainer
-import com.example.integration.emulator.EmulatorRegistry
 import com.example.ui.theme.LocalDDTokens
 import kotlinx.coroutines.launch
 
@@ -55,34 +59,59 @@ fun EmulatorCenterScreen(
     onOpenGraphicsGuide: () -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val tokens = LocalDDTokens.current
-    val adapters = remember { EmulatorRegistry.getAllAdapters() }
-    val selectedAdapter = EmulatorRegistry.getAdapter(settings.activeEmulatorId)
-    val activeSnapshot = selectedAdapter.inspectStatus(context)
+    var probeTick by remember { mutableIntStateOf(0) }
+    val coreStatus = remember(context, probeTick) { NativeCoreBridge.probeStatus(context) }
+    val isReady = coreStatus is NativeCoreStatus.Ready || coreStatus is NativeCoreStatus.Running || coreStatus is NativeCoreStatus.Paused
+    val statusBadge = when (coreStatus) {
+        is NativeCoreStatus.Ready -> "CORE READY"
+        is NativeCoreStatus.Running -> "RUNNING"
+        is NativeCoreStatus.Paused -> "PAUSED"
+        is NativeCoreStatus.Missing -> "NDK PENDING"
+        is NativeCoreStatus.Error -> "ERROR"
+    }
+    val statusDetail = when (coreStatus) {
+        is NativeCoreStatus.Ready -> "Embedded host and Play! Libretro core (${coreStatus.coreName}) loaded cleanly."
+        is NativeCoreStatus.Running -> "Active standalone Play! session is running in-process."
+        is NativeCoreStatus.Paused -> "Standalone Play! session is paused."
+        is NativeCoreStatus.Missing -> coreStatus.reason
+        is NativeCoreStatus.Error -> coreStatus.message
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(tokens.background)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("emulator_back_button")) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = tokens.textPrimary)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack, modifier = Modifier.testTag("emulator_back_button")) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = tokens.textPrimary)
+                }
+                Column {
+                    Text("STANDALONE ENGINE", style = MaterialTheme.typography.labelMedium, color = tokens.accent)
+                    Text("Play! Core Center", style = MaterialTheme.typography.headlineMedium, color = tokens.textPrimary)
+                }
             }
-            Column {
-                Text("INTEGRATIONS", style = MaterialTheme.typography.labelMedium, color = tokens.accent)
-                Text("Emulator Center", style = MaterialTheme.typography.headlineMedium, color = tokens.textPrimary)
+            IconButton(
+                onClick = { probeTick++ },
+                modifier = Modifier.testTag("core_probe_refresh_button")
+            ) {
+                Icon(Icons.Rounded.Refresh, "Re-probe native core", tint = tokens.textSecondary)
             }
         }
 
         GlassContainer(
-            shape = RoundedCornerShape(18.dp),
-            contentPadding = PaddingValues(16.dp),
+            shape = RoundedCornerShape(20.dp),
+            contentPadding = PaddingValues(18.dp),
+            accentRim = isReady,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -91,67 +120,31 @@ fun EmulatorCenterScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(activeSnapshot.displayName, style = MaterialTheme.typography.titleLarge, color = tokens.textPrimary)
+                    Text("Play! Libretro Core", style = MaterialTheme.typography.titleLarge, color = tokens.textPrimary)
                     GlassChip(
-                        label = if (activeSnapshot.isInstalled) "INSTALLED" else "MISSING",
-                        statusDotColor = if (activeSnapshot.isInstalled) tokens.accent else tokens.warning
+                        label = statusBadge,
+                        statusDotColor = if (isReady) tokens.success else tokens.warning
                     )
                 }
-                Text(activeSnapshot.statusDetail, style = MaterialTheme.typography.bodySmall, color = tokens.textSecondary)
+                Text(statusDetail, style = MaterialTheme.typography.bodySmall, color = tokens.textSecondary)
                 HorizontalDivider(color = tokens.divider)
-                CapabilityRow("Direct ISO Launch Intent", if (activeSnapshot.supportsDirectIsoBoot) "Supported" else "Manual Handoff")
-                CapabilityRow("External Settings Injection", "Not exposed by emulator")
-                CapabilityRow("Direct Save Folder Access", "Use SAF Import / Export")
+                CapabilityRow("Execution Mode", "Standalone In-Process (No External App)")
+                CapabilityRow("Native Host Library", "libdownhill_host.so")
+                CapabilityRow("Embedded PS2 Core", "libplay_libretro.so (arm64-v8a)")
+                CapabilityRow("Large ISO Streaming", "Zero-copy /proc/self/fd/<fd>")
+                CapabilityRow("BIOS File", settings.biosFileName ?: "Not selected (Play! HLE mode)")
                 CapabilityRow(
                     "Last Launch Result",
                     latestLaunch?.let { "${if (it.success) "OK" else "Failed"} • ${FormatUtils.formatShortDate(it.launchedAt)}" } ?: "None recorded"
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 TactilePrimaryButton(
-                    text = "Open Emulator App",
-                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                    onClick = { selectedAdapter.openEmulatorApp(context) },
+                    text = "Re-Check Native Core",
+                    icon = Icons.Outlined.Memory,
+                    onClick = { probeTick++ },
                     modifier = Modifier.fillMaxWidth(),
-                    testTag = "open_emulator_app_button"
+                    testTag = "recheck_native_core_button"
                 )
-            }
-        }
-
-        Text("SELECT EMULATOR ADAPTER", style = MaterialTheme.typography.labelSmall, color = tokens.textMuted)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(tokens.secondaryBackground, RoundedCornerShape(16.dp))
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-        ) {
-            adapters.forEachIndexed { idx, adapter ->
-                if (idx > 0) HorizontalDivider(color = tokens.divider)
-                val snap = adapter.inspectStatus(context)
-                val selected = adapter.emulatorId == settings.activeEmulatorId
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            scope.launch { container.preferences.setActiveEmulatorId(adapter.emulatorId) }
-                        }
-                        .padding(vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(adapter.displayName, style = MaterialTheme.typography.titleMedium, color = tokens.textPrimary)
-                        Text(
-                            if (adapter.packageName.isNotBlank()) adapter.packageName else "Any emulator • Guided handoff",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tokens.textMuted
-                        )
-                    }
-                    if (selected) {
-                        Icon(Icons.Rounded.CheckCircle, "Selected", tint = tokens.accent)
-                    } else {
-                        Text(if (snap.isInstalled) "Select" else "Missing", style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary)
-                    }
-                }
             }
         }
 
@@ -169,7 +162,7 @@ fun EmulatorCenterScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Graphics & Performance Guide", style = MaterialTheme.typography.titleMedium, color = tokens.textPrimary)
-                    Text("Preset: ${settings.selectedGraphicsPreset.label} • Reference only", style = MaterialTheme.typography.bodySmall, color = tokens.textSecondary)
+                    Text("Preset: ${settings.selectedGraphicsPreset.label} • Reference tuning", style = MaterialTheme.typography.bodySmall, color = tokens.textSecondary)
                 }
                 Text("View", style = MaterialTheme.typography.labelLarge, color = tokens.accent)
             }
@@ -181,10 +174,10 @@ fun EmulatorCenterScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("TROUBLESHOOTING", style = MaterialTheme.typography.labelSmall, color = tokens.warning)
-                Text("• If direct boot opens only the emulator menu, verify your ISO folder is added inside NetherSX2 / AetherSX2.", style = MaterialTheme.typography.bodySmall, color = tokens.textSecondary)
-                Text("• Android restricts direct access to another app's private memory cards. Export saves via the emulator, then import them in Saves.", style = MaterialTheme.typography.bodySmall, color = tokens.textSecondary)
-                Text("• DD Launcher does not boost CPU/RAM or alter emulator FPS on its own.", style = MaterialTheme.typography.bodySmall, color = tokens.textSecondary)
+                Text("BUILD & DEVICE NOTES", style = MaterialTheme.typography.labelSmall, color = tokens.warning)
+                Text("• Downhill Native Android launches PS2 ISOs strictly inside its own Activity using jpd002/Play- compiled with -DBUILD_LIBRETRO_CORE=ON.", style = MaterialTheme.typography.bodySmall, color = tokens.textSecondary)
+                Text("• Cloud preview builds omit the Android NDK, so libplay_libretro.so and libdownhill_host.so are compiled by GitHub Actions (arm64-v8a, android-35).", style = MaterialTheme.typography.bodySmall, color = tokens.textSecondary)
+                Text("• Selected SAF ISOs stay in place and open via ParcelFileDescriptor (/proc/self/fd/<fd>) without copying gigabytes into internal storage.", style = MaterialTheme.typography.bodySmall, color = tokens.textSecondary)
             }
         }
         Spacer(modifier = Modifier.height(24.dp))
@@ -206,7 +199,6 @@ fun GraphicsGuideScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(tokens.background)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -217,18 +209,18 @@ fun GraphicsGuideScreen(
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = tokens.textPrimary)
             }
             Column {
-                Text("RECOMMENDED GUIDE", style = MaterialTheme.typography.labelMedium, color = tokens.warning)
+                Text("REFERENCE TUNING", style = MaterialTheme.typography.labelMedium, color = tokens.warning)
                 Text("Graphics & Tuning", style = MaterialTheme.typography.headlineMedium, color = tokens.textPrimary)
             }
         }
 
         GlassContainer(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
             contentPadding = PaddingValues(14.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "Because NetherSX2 and AetherSX2 do not expose a public configuration API, these presets act as recommended manual configuration guides rather than automatically applied settings.",
+                text = "These presets document recommended PS2 rendering targets for the standalone Play! Libretro core on arm64-v8a devices. Actual FPS depends on your phone SoC and game compatibility in Play!.",
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.textSecondary
             )
@@ -258,27 +250,28 @@ fun GraphicsGuideScreen(
             color = tokens.accent
         )
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(tokens.secondaryBackground, RoundedCornerShape(16.dp))
-                .padding(horizontal = 16.dp, vertical = 6.dp)
+        GlassContainer(
+            shape = RoundedCornerShape(18.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            items.forEachIndexed { idx, rec ->
-                if (idx > 0) HorizontalDivider(color = tokens.divider)
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+            Column(modifier = Modifier.fillMaxWidth()) {
+                items.forEachIndexed { idx, rec ->
+                    if (idx > 0) HorizontalDivider(color = tokens.divider)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Text(rec.title, style = MaterialTheme.typography.titleMedium, color = tokens.textPrimary)
-                        Text(rec.recommendedValue, style = MaterialTheme.typography.labelMedium, color = tokens.accent)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(rec.title, style = MaterialTheme.typography.titleMedium, color = tokens.textPrimary)
+                            Text(rec.recommendedValue, style = MaterialTheme.typography.labelMedium, color = tokens.accent)
+                        }
+                        Text("${rec.category} • ${rec.rationale}", style = MaterialTheme.typography.bodySmall, color = tokens.textMuted)
                     }
-                    Text("${rec.category} • ${rec.rationale}", style = MaterialTheme.typography.bodySmall, color = tokens.textMuted)
                 }
             }
         }

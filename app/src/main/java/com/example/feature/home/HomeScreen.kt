@@ -4,7 +4,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,10 +29,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Gamepad
+import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.Add
@@ -43,7 +45,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -70,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.common.FormatUtils
+import com.example.core.emulator.NativeCoreStatus
 import com.example.core.glass.GlassActionButton
 import com.example.core.glass.GlassChip
 import com.example.core.glass.GlassContainer
@@ -96,7 +98,7 @@ fun HomeScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshEmulatorStatus()
+                viewModel.refreshCoreStatus()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -105,21 +107,19 @@ fun HomeScreen(
 
     val isoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.importIsoUri(uri)
-        }
-    }
+    ) { uri -> if (uri != null) viewModel.importIsoUri(uri) }
+
+    val biosPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) viewModel.importBiosUri(uri) }
 
     val heroModel: Any = state.activeGame?.backgroundArtUri
         ?.takeIf { it.isNotBlank() }
         ?: R.drawable.img_dd_hero_banner
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(tokens.background)
-    ) {
+    val isCoreReady = state.coreStatus is NativeCoreStatus.Ready
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWide = maxWidth > maxHeight && maxWidth >= 600.dp
 
         if (state.settings.showArtwork) {
@@ -134,37 +134,30 @@ fun HomeScreen(
             ) { model ->
                 AsyncImage(
                     model = model,
-                    contentDescription = "Downhill Domination hero artwork",
+                    contentDescription = "Downhill Native hero artwork",
                     placeholder = previewPainter,
                     error = previewPainter,
                     contentScale = ContentScale.Crop,
+                    alpha = if (tokens.isDark) 0.72f else 0.36f,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .fillMaxHeight(if (isWide) 1f else 0.62f)
+                        .fillMaxHeight(if (isWide) 1f else 0.56f)
+                        .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
                 )
             }
 
-            // Atmospheric dark scrim transitioning cleanly into background
+            // Studio atmospheric blend into Light Studio Titanium / Dark Obsidian canvas
             val dim = state.settings.backgroundDim.coerceIn(0f, 0.85f)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        if (isWide) {
-                            Brush.horizontalGradient(
-                                0.0f to tokens.background.copy(alpha = (0.35f + dim * 0.4f).coerceAtMost(0.92f)),
-                                0.52f to tokens.background.copy(alpha = (0.65f + dim * 0.3f).coerceAtMost(0.96f)),
-                                1.0f to tokens.background
-                            )
-                        } else {
-                            Brush.verticalGradient(
-                                0.0f to tokens.background.copy(alpha = (0.38f + dim * 0.35f).coerceAtMost(0.85f)),
-                                0.32f to tokens.background.copy(alpha = (0.18f + dim * 0.3f).coerceAtMost(0.75f)),
-                                0.56f to tokens.background.copy(alpha = 0.88f),
-                                0.68f to tokens.background,
-                                1.0f to tokens.background
-                            )
-                        }
+                        Brush.verticalGradient(
+                            0.0f to tokens.backgroundTop.copy(alpha = (0.35f + dim * 0.4f).coerceAtMost(0.85f)),
+                            0.30f to tokens.background.copy(alpha = (0.45f + dim * 0.35f).coerceAtMost(0.88f)),
+                            0.55f to tokens.background.copy(alpha = 0.90f),
+                            0.72f to Color.Transparent
+                        )
                     )
             )
         }
@@ -174,21 +167,19 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
-                    .padding(bottom = 12.dp),
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(28.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
                 Column(
                     modifier = Modifier
-                        .weight(1.1f)
+                        .weight(1.05f)
                         .fillMaxHeight(),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     HomeTopBar(
-                        emulatorInstalled = state.emulatorStatus?.isInstalled == true,
-                        emulatorName = state.emulatorStatus?.displayName ?: "Emulator",
-                        onOpenEmulatorCenter = onOpenEmulatorCenter,
+                        coreReady = isCoreReady,
+                        onOpenCoreStatus = viewModel::showCoreStatusDialog,
                         onOpenAiStudio = onOpenAiStudio,
                         onOpenSettings = onOpenSettings
                     )
@@ -196,7 +187,7 @@ fun HomeScreen(
                 }
                 Column(
                     modifier = Modifier
-                        .weight(0.95f)
+                        .weight(1f)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -204,13 +195,15 @@ fun HomeScreen(
                         hasGame = state.activeGame != null,
                         onPlay = viewModel::playActiveGame,
                         onAddIso = { isoPicker.launch(arrayOf("*/*")) },
+                        onPickBios = { biosPicker.launch(arrayOf("*/*")) },
                         onOpenLibrary = onOpenLibrary,
                         onOpenSaves = onOpenSaves
                     )
                     HomeTelemetrySection(
                         state = state,
-                        onOpenEmulatorCenter = onOpenEmulatorCenter,
-                        onOpenControllerCenter = onOpenControllerCenter
+                        onOpenCoreStatus = viewModel::showCoreStatusDialog,
+                        onOpenControllerCenter = onOpenControllerCenter,
+                        onPickBios = { biosPicker.launch(arrayOf("*/*")) }
                     )
                 }
             }
@@ -222,24 +215,23 @@ fun HomeScreen(
                     .statusBarsPadding()
                     .padding(horizontal = 20.dp)
                     .padding(bottom = contentBottomPadding.calculateBottomPadding()),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Spacer(modifier = Modifier.height(6.dp))
                 HomeTopBar(
-                    emulatorInstalled = state.emulatorStatus?.isInstalled == true,
-                    emulatorName = state.emulatorStatus?.displayName ?: "Emulator",
-                    onOpenEmulatorCenter = onOpenEmulatorCenter,
+                    coreReady = isCoreReady,
+                    onOpenCoreStatus = viewModel::showCoreStatusDialog,
                     onOpenAiStudio = onOpenAiStudio,
                     onOpenSettings = onOpenSettings
                 )
 
-                Spacer(modifier = Modifier.height(if (state.settings.showArtwork) 128.dp else 28.dp))
+                Spacer(modifier = Modifier.height(if (state.settings.showArtwork) 84.dp else 18.dp))
 
                 HeroTitleBlock(state = state)
 
                 if (state.statusBanner != null) {
                     GlassContainer(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(18.dp),
                         accentRim = true,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -266,14 +258,16 @@ fun HomeScreen(
                     hasGame = state.activeGame != null,
                     onPlay = viewModel::playActiveGame,
                     onAddIso = { isoPicker.launch(arrayOf("*/*")) },
+                    onPickBios = { biosPicker.launch(arrayOf("*/*")) },
                     onOpenLibrary = onOpenLibrary,
                     onOpenSaves = onOpenSaves
                 )
 
                 HomeTelemetrySection(
                     state = state,
-                    onOpenEmulatorCenter = onOpenEmulatorCenter,
-                    onOpenControllerCenter = onOpenControllerCenter
+                    onOpenCoreStatus = viewModel::showCoreStatusDialog,
+                    onOpenControllerCenter = onOpenControllerCenter,
+                    onPickBios = { biosPicker.launch(arrayOf("*/*")) }
                 )
             }
         }
@@ -284,12 +278,12 @@ fun HomeScreen(
         ModalBottomSheet(
             onDismissRequest = viewModel::dismissLaunchSheet,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = tokens.elevatedSurface,
+            containerColor = tokens.surface,
             contentColor = tokens.textPrimary,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             when (sheetState) {
-                is LaunchSheetState.ManualHandoff -> {
+                is LaunchSheetState.CoreInfo -> {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -297,6 +291,11 @@ fun HomeScreen(
                             .padding(bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        GlassChip(
+                            label = if (sheetState.canProceedToGameplay) "NATIVE CORE READY" else "HONEST STATUS",
+                            icon = Icons.Outlined.Memory,
+                            statusDotColor = if (sheetState.canProceedToGameplay) tokens.success else tokens.warning
+                        )
                         Text(
                             text = sheetState.title,
                             style = MaterialTheme.typography.headlineMedium,
@@ -307,21 +306,6 @@ fun HomeScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = tokens.textSecondary
                         )
-                        HorizontalDivider(color = tokens.divider)
-                        sheetState.steps.forEachIndexed { idx, step ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    text = "0${idx + 1}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = tokens.accent
-                                )
-                                Text(
-                                    text = step,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = tokens.textPrimary
-                                )
-                            }
-                        }
                         Spacer(modifier = Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -333,13 +317,31 @@ fun HomeScreen(
                                 onClick = viewModel::dismissLaunchSheet,
                                 modifier = Modifier.weight(1f)
                             )
-                            TactilePrimaryButton(
-                                text = "Open App",
-                                icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                                onClick = { viewModel.openEmulatorDirectly(sheetState.emulatorId) },
-                                modifier = Modifier.weight(1f),
-                                testTag = "handoff_open_emulator_button"
-                            )
+                            if (sheetState.canProceedToGameplay && sheetState.isoUri != null) {
+                                TactilePrimaryButton(
+                                    text = "Launch",
+                                    icon = Icons.Rounded.PlayArrow,
+                                    onClick = {
+                                        viewModel.launchGameplayActivity(
+                                            sheetState.isoUri,
+                                            sheetState.isoName ?: "Downhill Domination"
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "core_info_launch_button"
+                                )
+                            } else {
+                                TactilePrimaryButton(
+                                    text = "Core Center",
+                                    icon = Icons.Outlined.Memory,
+                                    onClick = {
+                                        viewModel.dismissLaunchSheet()
+                                        onOpenEmulatorCenter()
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "core_info_center_button"
+                                )
+                            }
                         }
                     }
                 }
@@ -375,13 +377,13 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         TactilePrimaryButton(
                             text = sheetState.recoveryLabel,
-                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                            icon = Icons.Rounded.Add,
                             onClick = {
                                 viewModel.dismissLaunchSheet()
                                 when (sheetState.recoveryAction) {
                                     RecoveryAction.OPEN_LIBRARY,
                                     RecoveryAction.RELINK_ISO -> onOpenLibrary()
-                                    RecoveryAction.OPEN_EMULATOR_CENTER -> onOpenEmulatorCenter()
+                                    RecoveryAction.OPEN_CORE_INFO -> Unit
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -396,9 +398,8 @@ fun HomeScreen(
 
 @Composable
 private fun HomeTopBar(
-    emulatorInstalled: Boolean,
-    emulatorName: String,
-    onOpenEmulatorCenter: () -> Unit,
+    coreReady: Boolean,
+    onOpenCoreStatus: () -> Unit,
     onOpenAiStudio: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
@@ -412,17 +413,20 @@ private fun HomeTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
+            Image(
+                painter = painterResource(R.drawable.ic_downhill_native_logo),
+                contentDescription = "Downhill Native Android logo",
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(4.dp, 18.dp)
-                    .clip(CircleShape)
-                    .background(tokens.accent)
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
             )
             Text(
-                text = "DD LAUNCHER",
+                text = "DOWNHILL NATIVE",
                 style = MaterialTheme.typography.labelMedium.copy(
-                    letterSpacing = 1.6.sp,
-                    fontWeight = FontWeight.Medium
+                    letterSpacing = 1.4.sp,
+                    fontWeight = FontWeight.SemiBold
                 ),
                 color = tokens.textPrimary
             )
@@ -433,10 +437,10 @@ private fun HomeTopBar(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             GlassChip(
-                label = if (emulatorInstalled) "READY" else "NO EMU",
-                statusDotColor = if (emulatorInstalled) tokens.accent else tokens.warning,
-                onClick = onOpenEmulatorCenter,
-                testTag = "home_emulator_status_chip"
+                label = if (coreReady) "CORE OK" else "PLAY! NDK",
+                statusDotColor = if (coreReady) tokens.success else tokens.warning,
+                onClick = onOpenCoreStatus,
+                testTag = "home_core_status_chip"
             )
             IconButton(
                 onClick = onOpenAiStudio,
@@ -472,77 +476,73 @@ private fun HeroTitleBlock(state: HomeUiState) {
         runCatching { IsoAccessStatus.valueOf(it) }.getOrDefault(IsoAccessStatus.UNVERIFIED)
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "PLAYSTATION 2",
-                style = MaterialTheme.typography.labelMedium,
-                color = tokens.accent
-            )
-            if (game?.detectedRegion != null) {
-                Text(
-                    text = "•",
-                    color = tokens.textMuted
-                )
-                Text(
-                    text = game.detectedRegion,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = tokens.textSecondary
-                )
-            }
-            if (game?.detectedSerial != null) {
-                Text(
-                    text = "•",
-                    color = tokens.textMuted
-                )
-                Text(
-                    text = game.detectedSerial,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = tokens.textSecondary
-                )
-            }
-        }
-
-        Text(
-            text = "DOWNHILL\nDOMINATION",
-            style = MaterialTheme.typography.displayLarge,
-            color = tokens.textPrimary
-        )
-
-        if (game != null) {
+    GlassContainer(
+        shape = RoundedCornerShape(28.dp),
+        alphaOverride = if (tokens.isDark) 0.56f else 0.72f,
+        contentPadding = PaddingValues(20.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
+                Image(
+                    painter = painterResource(R.drawable.ic_downhill_native_logo),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when (accessStatus) {
-                                IsoAccessStatus.READY -> tokens.accent
-                                IsoAccessStatus.MISSING, IsoAccessStatus.PERMISSION_REVOKED -> tokens.error
-                                else -> tokens.warning
-                            }
-                        )
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
                 )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "PLAYSTATION 2 • STANDALONE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.textSecondary
+                    )
+                    Text(
+                        text = "DOWNHILL NATIVE",
+                        style = MaterialTheme.typography.displayMedium,
+                        color = tokens.textPrimary
+                    )
+                }
+            }
+
+            if (game != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when (accessStatus) {
+                                    IsoAccessStatus.READY -> tokens.success
+                                    IsoAccessStatus.MISSING, IsoAccessStatus.PERMISSION_REVOKED -> tokens.error
+                                    else -> tokens.warning
+                                }
+                            )
+                    )
+                    Text(
+                        text = "${game.displayName} • ${FormatUtils.formatBytes(game.fileSizeBytes)}" +
+                            (game.detectedSerial?.let { " • $it" } ?: ""),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
                 Text(
-                    text = "${game.displayName}  •  ${FormatUtils.formatBytes(game.fileSizeBytes)}",
+                    text = "Select your Downhill Domination .iso file. Zero-copy /proc/self/fd/ opens large ISOs directly inside the embedded Play! core.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = tokens.textSecondary
                 )
             }
-        } else {
-            Text(
-                text = "No disc image linked yet. Add your .iso file to start.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.textSecondary
-            )
         }
     }
 }
@@ -552,33 +552,34 @@ private fun HomeActionCluster(
     hasGame: Boolean,
     onPlay: () -> Unit,
     onAddIso: () -> Unit,
+    onPickBios: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenSaves: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (hasGame) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 TactilePrimaryButton(
                     text = "Play Game",
                     icon = Icons.Rounded.PlayArrow,
                     onClick = onPlay,
-                    modifier = Modifier.weight(1.4f),
+                    modifier = Modifier.weight(1.35f),
                     testTag = "play_game_button"
                 )
                 GlassActionButton(
                     text = "Options",
                     icon = Icons.Outlined.Tune,
                     onClick = onOpenLibrary,
-                    modifier = Modifier.weight(0.85f),
+                    modifier = Modifier.weight(0.9f),
                     testTag = "home_options_button"
                 )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 GlassActionButton(
                     text = "Saves",
@@ -588,50 +589,51 @@ private fun HomeActionCluster(
                     testTag = "home_quick_saves_button"
                 )
                 GlassActionButton(
-                    text = "Add ISO",
-                    icon = Icons.Rounded.Add,
-                    onClick = onAddIso,
+                    text = "Select BIOS",
+                    icon = Icons.Outlined.Memory,
+                    onClick = onPickBios,
                     modifier = Modifier.weight(1f),
-                    testTag = "home_add_iso_button"
+                    testTag = "home_select_bios_button"
                 )
             }
         } else {
-            GlassContainer(
-                shape = RoundedCornerShape(20.dp),
-                contentPadding = PaddingValues(18.dp),
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = "READY TO RIDE",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = LocalDDTokens.current.accent
-                    )
-                    Text(
-                        text = "Link your legal Downhill Domination .iso using Android's system file picker. The file remains in place—never copied into app storage.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LocalDDTokens.current.textSecondary
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        TactilePrimaryButton(
-                            text = "Add Game",
-                            icon = Icons.Rounded.Add,
-                            onClick = onAddIso,
-                            modifier = Modifier.weight(1.3f),
-                            testTag = "onboarding_add_game_button"
-                        )
-                        GlassActionButton(
-                            text = "Library",
-                            icon = Icons.Outlined.BookmarkBorder,
-                            onClick = onOpenLibrary,
-                            modifier = Modifier.weight(0.9f),
-                            testTag = "onboarding_library_button"
-                        )
-                    }
-                }
+                TactilePrimaryButton(
+                    text = "Add Game ISO",
+                    icon = Icons.Rounded.Add,
+                    onClick = onAddIso,
+                    modifier = Modifier.weight(1.3f),
+                    testTag = "onboarding_add_game_button"
+                )
+                GlassActionButton(
+                    text = "Library",
+                    icon = Icons.Outlined.BookmarkBorder,
+                    onClick = onOpenLibrary,
+                    modifier = Modifier.weight(0.9f),
+                    testTag = "onboarding_library_button"
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                GlassActionButton(
+                    text = "Select BIOS",
+                    icon = Icons.Outlined.Memory,
+                    onClick = onPickBios,
+                    modifier = Modifier.weight(1f),
+                    testTag = "home_select_bios_button"
+                )
+                GlassActionButton(
+                    text = "Saves",
+                    icon = Icons.Rounded.Save,
+                    onClick = onOpenSaves,
+                    modifier = Modifier.weight(1f),
+                    testTag = "home_quick_saves_button"
+                )
             }
         }
     }
@@ -640,79 +642,88 @@ private fun HomeActionCluster(
 @Composable
 private fun HomeTelemetrySection(
     state: HomeUiState,
-    onOpenEmulatorCenter: () -> Unit,
-    onOpenControllerCenter: () -> Unit
+    onOpenCoreStatus: () -> Unit,
+    onOpenControllerCenter: () -> Unit,
+    onPickBios: () -> Unit
 ) {
     val tokens = LocalDDTokens.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(tokens.secondaryBackground)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    val coreLabel = when (val c = state.coreStatus) {
+        is NativeCoreStatus.Ready -> "Play! Core Ready"
+        is NativeCoreStatus.Missing -> "NDK Build Required"
+        is NativeCoreStatus.Error -> "Core Error"
+        else -> "Checking…"
+    }
+
+    GlassContainer(
+        shape = RoundedCornerShape(24.dp),
+        alphaOverride = if (tokens.isDark) 0.54f else 0.72f,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        TelemetryRow(
-            label = "LAST PLAYED",
-            value = FormatUtils.formatTimestamp(state.activeGame?.lastPlayedAt)
-        )
-        HorizontalDivider(color = tokens.divider)
-        TelemetryRow(
-            label = "EMULATOR",
-            value = state.emulatorStatus?.displayName ?: "Not selected",
-            onClick = onOpenEmulatorCenter
-        )
-        HorizontalDivider(color = tokens.divider)
-        TelemetryRow(
-            label = "ACTIVE PROFILE",
-            value = state.activeGame?.displayName ?: "None linked"
-        )
-        HorizontalDivider(color = tokens.divider)
-        TelemetryRow(
-            label = "SAVE BACKUPS",
-            value = if (state.backupCount == 0) {
-                "No backups yet"
-            } else {
-                val latest = state.latestBackup
-                if (latest != null) {
-                    "${state.backupCount} stored • ${FormatUtils.formatShortDate(latest.updatedAt)}"
-                } else {
-                    "${state.backupCount} stored"
-                }
-            }
-        )
-        HorizontalDivider(color = tokens.divider)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .clickable(onClick = onOpenControllerCenter)
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Gamepad,
-                    contentDescription = null,
-                    tint = tokens.textSecondary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = "CONTROLLER TESTER",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = tokens.textMuted
-                )
-            }
-            Text(
-                text = "Open",
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.accent
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TelemetryRow(
+                label = "ENGINE",
+                value = coreLabel,
+                onClick = onOpenCoreStatus
             )
+            HorizontalDivider(color = tokens.divider.copy(alpha = 0.7f))
+            TelemetryRow(
+                label = "BIOS FILE",
+                value = state.settings.biosFileName ?: "Tap to select (Optional)",
+                onClick = onPickBios
+            )
+            HorizontalDivider(color = tokens.divider.copy(alpha = 0.7f))
+            TelemetryRow(
+                label = "ISO ACCESS",
+                value = "Zero-Copy /proc/self/fd/"
+            )
+            HorizontalDivider(color = tokens.divider.copy(alpha = 0.7f))
+            TelemetryRow(
+                label = "SAVE BACKUPS",
+                value = if (state.backupCount == 0) {
+                    "No backups yet"
+                } else {
+                    val latest = state.latestBackup
+                    if (latest != null) {
+                        "${state.backupCount} stored • ${FormatUtils.formatShortDate(latest.updatedAt)}"
+                    } else {
+                        "${state.backupCount} stored"
+                    }
+                }
+            )
+            HorizontalDivider(color = tokens.divider.copy(alpha = 0.7f))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onOpenControllerCenter)
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Gamepad,
+                        contentDescription = null,
+                        tint = tokens.textSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "CONTROLLER CENTER",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tokens.textMuted
+                    )
+                }
+                Text(
+                    text = "Open",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.accent
+                )
+            }
         }
     }
 }

@@ -1,0 +1,417 @@
+PANDUAN LIQUID GLASS UI 
+
+Spesifikasi Visual & Performa:
+1. Tema Light Mode Studio: Latar belakang terang (#ECEFF4) dengan elemen dekorasi halus di belakang tombol agar efek transparansi dan pembiasan kaca terlihat nyata.
+2. Visual Kaca Tebal 3D (GPU-Friendly): Jangan menumpuk banyak backdrop-filter blur berat. Gunakan kombinasi gradien specular tajam, inner bevel highlight putih, outer ambient occlusion, dan bayangan caustics warna pelangi tipis (cyan & amber) agar terlihat seperti blok kaca kristal 3D yang tetap ringan dirender 60fps.
+3. Animasi Cairan Saat Disentuh (Touch Physics): Saat tombol ditekan (touchstart/active), tombol membal kenyal (spring physics) dan memunculkan gelembung tetesan kaca cair yang memisah (efek metaball SVG ringan) lalu menyatu kembali saat dilepas.
+4. Responsif Layar Mobile: Ukuran tombol ramah sentuhan jari (min-height 54px, border-radius kapsul penuh, feedback haptic visual).
+
+
+DAFTAR ISI:
+1. ANATOMI FISIKA OPTIK LIQUID GLASS (MENGAPA AI SERING GAGAL)
+2. KAMUS KATA KUNCI (KEYWORD MATRIX) SKALA OMEGA++ UNTUK AI GAMBAR
+3. TEMPLATE PROMPT SIAP PAKAI (MIDJOURNEY V6/V7, FLUX.1, IDEOGRAM, DALL-E 3)
+4. NEGATIVE PROMPT MUTLAK (ANTI-FLAT & ANTI-FROSTED)
+5. SYSTEM PROMPT UNTUK AI CODING (CHATGPT / CLAUDE / CURSOR)
+6. KODE PRODUKSI HTML + CSS MURNI (MULTI-LAYER REFRACTION & CAUSTICS ENGINE)
+7. KALIBRASI PARAMETER RENDER & TROUBLESHOOTING
+
+================================================================================
+1. ANATOMI FISIKA OPTIK LIQUID GLASS (MENGAPA AI SERING GAGAL)
+================================================================================
+Sebagian besar AI gagal membuat gaya "Liquid Glass" seperti referensi karena
+mereka mengira kaca UI adalah "Glassmorphism" (kaca buram 2D datar dengan blur).
+Untuk memaksa AI merender kaca tebal 3D yang hiper-realistis, Anda wajib
+mendeskripsikan 6 fenomena fisika cahaya berikut secara eksplisit:
+
+A. Index of Refraction (IOR 1.49 - 1.52):
+   Pembelokan cahaya saat menembus blok akrilik tebal (PMMA) atau kaca kristal.
+   Bagian tepi melengkung (bevel) harus memadatkan dan membelokkan latar di
+   belakangnya, bukan sekadar transparan lurus.
+
+B. Chromatic Dispersion (Abbe Number Rendah):
+   Pemecahan cahaya putih menjadi spektrum warna prisma tipis (cyan, biru,
+   oranye, magenta) khusus di area lengkungan tepi (rim) dan sudut tajam.
+
+C. Caustics (Pola Bias Cahaya di Lantai):
+   Cahaya yang melewati blok kaca tebal akan terkonsentrasi dan memproyeksikan
+   bayangan terang berwarna pelangi lembut ke permukaan latar putih di bawahnya.
+
+D. Subsurface Scattering & Volumetric Tint:
+   Untuk tombol berwarna (seperti oranye "Start project" atau biru "Pro plan"),
+   warna tidak menempel seperti cat di permukaan, melainkan berada di dalam
+   inti cairan/gel di tengah blok kaca yang dikelilingi cangkang kaca bening.
+
+E. Specular Rim Highlights & Fresnel Effect:
+   Pantulan cahaya putih tajam (glossy reflection) mengikuti kontur atas-kiri
+   bevel, sementara bagian tengah tetap jernih seperti air tenang.
+
+F. Micro-Bevel & Extruded Depth:
+   Ketebalan vertikal nyata (extrusion) sekitar 8px hingga 16px dengan sudut
+   chamfer/fillet super halus tanpa garis tepi hitam (zero dark outline).
+
+================================================================================
+2. KAMUS KATA KUNCI (KEYWORD MATRIX) SKALA OMEGA++ UNTUK AI GAMBAR
+================================================================================
+Gunakan kombinasi dari setiap kategori di bawah ini agar AI tidak melenceng:
+
+[KATEGORI 1: MATERIAL & KETEBALAN]
+- thick extruded optical crystal glass
+- solid clear acrylic block (PMMA)
+- liquid mercury-clear resin dome
+- heavy 3D beveled glass capsule
+- seamless rounded chamfered edges
+- high-viscosity transparent gel core
+
+[KATEGORI 2: OPTIK, BIAS & CAHAYA (WAJIB ADA)]
+- strong chromatic dispersion along beveled rims
+- subtle rainbow prism refraction
+- luminous iridescent caustic shadows cast on surface
+- internal volumetric glow (untuk tombol berwarna)
+- fresnel reflection, sharp specular rim highlights
+- index of refraction 1.5, raytraced glass physics
+
+[KATEGORI 3: KOMPOSISI UI & TIPOGRAFI]
+- tactile 3D UI/UX component kit, Apple visionOS inspired hardware-grade UI
+- floating pill-shaped buttons, toggle switch, search bar with magnifying glass icon, modal card
+- ultra-clean crisp dark charcoal sans-serif typography (SF Pro / Inter style)
+- floating slightly above surface with soft ambient occlusion
+
+[KATEGORI 4: PENCAHAYAAN & ENGINE RENDER]
+- minimalist matte off-white studio backdrop (#F4F5F7)
+- soft diffused top-left studio key light
+- Octane Render, Redshift, Cycles raytracing, 8k resolution, macro product photography style
+
+================================================================================
+3. TEMPLATE PROMPT SIAP PAKAI (COPY-PASTE)
+================================================================================
+
+--- TEMPLATE A: FULL UI KIT SHOWCASE (MIRIP PERSIS GAMBAR REFERENSI) ---
+Prompt:
+"Macro studio product photography of a tactile 3D UI component kit floating slightly above a clean matte off-white background (#F2F3F5). The components include a glossy translucent orange capsule button with white text 'Start project', a clear crystal pill button 'Secondary', a square power icon button, a long glass search bar 'With suggestions' with a plus button, a toggle switch with turquoise liquid core, and a glass modal card with a glowing cobalt blue 'Pro plan' pill button. Every element is crafted from thick extruded clear optical acrylic glass with smooth rounded beveled edges, realistic index of refraction, subtle rainbow chromatic dispersion along the edges, and delicate colorful prismatic caustic shadows cast onto the white surface beneath. Crisp dark gray sans-serif typography, sharp specular highlights, soft top-left studio lighting, Octane Render raytracing, ultra-detailed, photorealistic --ar 3:4 --stylize 250"
+
+--- TEMPLATE B: SATU KOMPONEN IKON / TOMBOL SPESIFIK (UNTUK ASET APLIKASI) ---
+Prompt:
+"Single floating 3D UI pill button made of thick extruded clear liquid glass with a vibrant emerald-cyan volumetric gel core inside, encased in a crystal-clear beveled acrylic shell. Intense specular rim lighting, subtle rainbow prism chromatic dispersion on the curved corners, casting soft colorful caustic light patterns onto a pure matte light-gray studio surface. Minimalist clean design, zero noise, Cycles raytraced glass shader, centered composition, 8k macro render --ar 1:1"
+
+--- TEMPLATE C: DARK MODE LIQUID GLASS (VERSI GELAP PREMIUM) ---
+Prompt:
+"3D tactile UI dashboard widgets crafted from thick smoked optical crystal glass and clear liquid acrylic edges, floating over a deep matte obsidian background (#0D0E12). Luminous neon cyan and warm amber chromatic dispersion refracting through the thick beveled glass borders, crisp white typography, glowing internal core accents, soft volumetric caustics, raytraced reflections, Unreal Engine 5 and Octane Render aesthetic, ultra-clean --ar 16:9"
+
+================================================================================
+4. NEGATIVE PROMPT MUTLAK (MASUKKAN KE KOLOM NEGATIVE PROMPT)
+================================================================================
+"flat 2D design, frosted glass, matte blurry plastic, paper texture, dark black outlines, wireframe, drop shadow only, low poly, noisy grain, dirty smudges, water droplets on surface, messy text, distorted letters, gibberish typography, neon cyberpunk clutter, harsh direct flash, plastic toy look, opaque material"
+
+================================================================================
+5. SYSTEM PROMPT UNTUK AI CODING (CHATGPT / CLAUDE / CURSOR)
+================================================================================
+Salin perintah ini saat meminta AI Coding membuat halaman web dengan gaya ini:
+
+"Bertindaklah sebagai Principal UI/UX Engineer dan Creative Technologist. Buatkan komponen antarmuka web bergaya 'Tactile 3D Liquid Glass' (terinspirasi dari blok akrilik optik tebal dengan pembiasan prisma/chromatic dispersion dan caustics).
+
+ATURAN TEKNIS WAJIB (JANGAN DILANGGAR):
+1. DILARANG hanya menggunakan 'backdrop-filter: blur()' standar. Itu akan terlihat datar.
+2. Wajib mensimulasikan ketebalan kaca 3D menggunakan kombinasi minimum 5 lapis 'box-shadow' (inner top specular highlight putih tajam, inner bottom depth shadow, outer ambient occlusion, dan outer chromatic prism glow cyan/oranye).
+3. Wajib menggunakan 'linear-gradient' diagonal transparan pada lapisan permukaan untuk menciptakan pantulan cahaya studio (glossy Fresnel sheen).
+4. Untuk tombol aktif/utama (seperti CTA Oranye atau Biru), buat efek 'Volumetric Gel Core' di mana bagian dalam berwarna pekat bercahaya sementara tepi luarnya tetap memiliki bingkai kaca bening memantulkan cahaya.
+5. Gunakan latar belakang studio matte terang (#ECEEF2) agar efek bias cahaya pelangi (caustics) di sekitar tepi tombol terlihat kontras dan realistis.
+6. Pastikan tombol memiliki animasi mikro-interaksi fisik (membal saat di-hover, tertekan ke bawah saat di-klik dengan perubahan intensitas caustics).
+7. Berikan kode lengkap dalam satu file HTML dengan CSS modern yang bersih dan responsif."
+
+================================================================================
+6. KODE PRODUKSI HTML + CSS MURNI (LIQUID GLASS ENGINE SIAP JALAN)
+================================================================================
+Simpan kode di bawah ini sebagai file 'index.html' dan buka di browser untuk
+melihat hasil render CSS tingkat lanjut yang meniru gambar referensi Anda:
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Liquid Glass UI Engine - Skala Omega++</title>
+<style>
+  :root {
+    --bg-studio: #e9ecf1;
+    --text-dark: #1e2229;
+    --text-muted: #5a6270;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif;
+  }
+
+  body {
+    min-height: 100vh;
+    background: radial-gradient(circle at 20% 15%, #f7f9fc 0%, #e4e8ef 60%, #d8dde6 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+
+  .ui-showcase {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    max-width: 540px;
+    width: 100%;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  /* ==========================================================================
+     CORE ENGINE: CLEAR LIQUID GLASS (KACA BENING TEBAL + PRISMA CAUSTICS)
+     ========================================================================== */
+  .liquid-glass {
+    position: relative;
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.72) 0%,
+      rgba(255, 255, 255, 0.22) 45%,
+      rgba(240, 246, 255, 0.35) 100%
+    );
+    backdrop-filter: blur(18px) saturate(190%) contrast(108%);
+    -webkit-backdrop-filter: blur(18px) saturate(190%) contrast(108%);
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    color: var(--text-dark);
+    font-weight: 500;
+    font-size: 16px;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* MULTI-LAYER OPTICAL SHADOWS:
+       1-3: Inner Bevel & Specular Rim
+       4: Ambient Occlusion
+       5-6: Chromatic Dispersion (Cyan & Warm Amber Caustics) */
+    box-shadow:
+      inset 0 2px 3px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -4px 7px 0 rgba(165, 180, 205, 0.35),
+      inset 2px 0 4px 0 rgba(255, 255, 255, 0.7),
+      0 14px 26px -6px rgba(25, 35, 55, 0.14),
+      -4px 6px 14px -2px rgba(0, 175, 255, 0.18),
+      5px 7px 15px -2px rgba(255, 145, 50, 0.22);
+  }
+
+  /* Lapisan Kilau Kubah Atas (Specular Dome Reflection) */
+  .liquid-glass::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border-radius: inherit;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.75) 0%,
+      rgba(255, 255, 255, 0.05) 48%,
+      rgba(255, 255, 255, 0.25) 100%
+    );
+    pointer-events: none;
+  }
+
+  .liquid-glass:hover {
+    transform: translateY(-2px) scale(1.01);
+    box-shadow:
+      inset 0 2px 4px 0 rgba(255, 255, 255, 1),
+      inset 0 -5px 9px 0 rgba(155, 175, 205, 0.4),
+      0 18px 32px -6px rgba(25, 35, 55, 0.18),
+      -6px 8px 18px -2px rgba(0, 185, 255, 0.26),
+      6px 9px 18px -2px rgba(255, 135, 40, 0.28);
+  }
+
+  .liquid-glass:active {
+    transform: translateY(1px) scale(0.985);
+  }
+
+  /* ==========================================================================
+     VARIAN 1: VOLUMETRIC ORANGE GEL BUTTON ("Start project")
+     ========================================================================== */
+  .btn-orange {
+    padding: 15px 30px;
+    color: #ffffff;
+    font-weight: 600;
+    text-shadow: 0 1px 2px rgba(140, 40, 0, 0.35);
+    background: radial-gradient(
+      ellipse at 50% 45%,
+      #ff7b29 0%,
+      #f2561d 68%,
+      rgba(255, 210, 180, 0.85) 100%
+    );
+    border: 1.5px solid rgba(255, 235, 220, 0.9);
+    box-shadow:
+      inset 0 3px 5px rgba(255, 255, 255, 0.85),
+      inset 0 -5px 10px rgba(160, 35, 0, 0.45),
+      0 14px 26px -5px rgba(235, 85, 20, 0.38),
+      0 6px 14px rgba(255, 120, 30, 0.3);
+  }
+
+  .btn-secondary {
+    padding: 15px 28px;
+  }
+
+  .btn-icon-sq {
+    width: 54px;
+    height: 54px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+  }
+
+  /* ==========================================================================
+     VARIAN 2: SEARCH BAR ("With suggestions")
+     ========================================================================== */
+  .search-bar {
+    width: 100%;
+    height: 56px;
+    padding: 0 8px 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .search-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--text-muted);
+  }
+
+  .search-plus {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    background: rgba(255, 255, 255, 0.45);
+    box-shadow:
+      inset 0 1px 2px rgba(255,255,255,0.9),
+      -2px 3px 8px rgba(0, 175, 255, 0.2),
+      2px 3px 8px rgba(255, 150, 40, 0.25);
+  }
+
+  /* ==========================================================================
+     VARIAN 3: GLASS MODAL CARD & COBALT CTA ("Pro plan")
+     ========================================================================== */
+  .glass-card {
+    border-radius: 26px;
+    padding: 24px;
+    flex: 1;
+    min-width: 230px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 20px;
+    cursor: default;
+  }
+
+  .card-title {
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--text-dark);
+    margin-bottom: 4px;
+  }
+
+  .card-sub {
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+
+  .btn-cobalt {
+    width: 100%;
+    padding: 13px 20px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(215, 235, 255, 0.9);
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+    background: radial-gradient(
+      ellipse at 50% 45%,
+      #2b7fff 0%,
+      #1354d8 70%,
+      rgba(185, 220, 255, 0.85) 100%
+    );
+    box-shadow:
+      inset 0 3px 4px rgba(255, 255, 255, 0.85),
+      inset 0 -4px 8px rgba(10, 35, 110, 0.45),
+      0 12px 22px -4px rgba(25, 95, 230, 0.4);
+    transition: transform 0.2s ease;
+  }
+
+  .btn-cobalt:hover {
+    transform: translateY(-1px);
+  }
+</style>
+</head>
+<body>
+
+  <div class="ui-showcase">
+    <!-- Baris 1: Tombol Utama, Sekunder, dan Ikon -->
+    <div class="row">
+      <button class="liquid-glass btn-orange">Start project</button>
+      <button class="liquid-glass btn-secondary">Secondary</button>
+      <button class="liquid-glass btn-icon-sq" aria-label="Power">&#x23FB;</button>
+    </div>
+
+    <!-- Baris 2: Search Bar -->
+    <div class="liquid-glass search-bar">
+      <div class="search-left">
+        <span>&#128269;</span>
+        <span>With suggestions</span>
+      </div>
+      <div class="search-plus">+</div>
+    </div>
+
+    <!-- Baris 3: Glass Card -->
+    <div class="row">
+      <div class="liquid-glass glass-card" style="min-height: 165px; justify-content: flex-end; align-items: flex-end;">
+        <span style="font-size: 18px; color: #2b303a;">Card</span>
+      </div>
+
+      <div class="liquid-glass glass-card">
+        <div>
+          <div class="card-title">Find files...</div>
+          <div class="card-sub">Add collaborator</div>
+        </div>
+        <button class="btn-cobalt">Pro plan</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
+
+================================================================================
+7. KALIBRASI PARAMETER & TROUBLESHOOTING CEPAT
+================================================================================
+1. Jika AI Gambar membuat kaca terlihat buram/kusam (seperti es batu):
+   -> Hapus kata "frosted", "translucent", atau "misty". Ganti dengan
+      "optically clear crystal", "water-clear acrylic", dan "100% transparency".
+
+2. Jika efek pelangi (chromatic dispersion) terlalu berlebihan/norak:
+   -> Ubah frasa menjadi "micro-subtle prismatic edge refraction" dan tambahkan
+      "rainbow flare, heavy chromatic aberration" ke dalam Negative Prompt.
+
+3. Jika teks di dalam tombol kaca rusak/berantakan:
+   -> Gunakan Ideogram v2/v3 atau Flux.1 Dev/Pro, dan apit teks dengan tanda
+      kutip ganda beserta deskripsi font: `crisp dark gray text "Start project"
+      in clean geometric sans-serif font`.
+
+4. Jika memakai Midjourney agar 100% konsisten dengan gambar referensi Anda:
+   -> Unggah gambar referensi ke Discord/Web Midjourney, salin URL gambarnya,
+      lalu tambahkan di akhir prompt: `--sref [URL_GAMBAR] --sw 200 --stylize 200`
+================================================================================

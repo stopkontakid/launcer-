@@ -1,6 +1,6 @@
 {
-  "name": "DD Launcher",
-  "description": "Native Android game launcher for Downhill Domination with Liquid Glass design, ISO library, save backups, emulator integration, and isolated optional AI Studio.",
+  "name": "Downhill Native Android",
+  "description": "Standalone-ready native Android PS2 game launcher for Downhill Domination featuring Light Studio Titanium 3D Liquid Glass UI, full spring/caustics/droplet animations, embedded Play! core bridge, ISO/BIOS/save management, and optional AI Studio and Cloud Sync.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
