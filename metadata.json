@@ -1,0 +1,6 @@
+{
+  "name": "DD Launcher",
+  "description": "Native Android game launcher for Downhill Domination with Liquid Glass design, ISO library, save backups, emulator integration, and isolated optional AI Studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

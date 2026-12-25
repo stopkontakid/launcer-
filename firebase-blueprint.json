@@ -1,0 +1,199 @@
+{
+  "entities": {
+    "CloudGameProfile": {
+      "title": "CloudGameProfile",
+      "description": "Lightweight synced metadata for a user's Downhill Domination launcher profile (never stores ISO binaries or local URIs).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User-facing profile title (1-80 chars)."
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original ISO file name reference (1-180 chars)."
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "Recorded file size in bytes."
+        },
+        "detectedSerial": {
+          "type": "string",
+          "description": "Optional PS2 disc serial (e.g. SCUS-97177)."
+        },
+        "detectedRegion": {
+          "type": "string",
+          "description": "Optional disc region label (e.g. NTSC-U, PAL, NTSC-J)."
+        },
+        "checksumSha256": {
+          "type": "string",
+          "description": "Optional verified SHA-256 hex digest (64 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "fileName", "fileSizeBytes", "createdAt", "updatedAt"]
+    },
+    "CloudSaveCatalogEntry": {
+      "title": "CloudSaveCatalogEntry",
+      "description": "Catalog index entry for a user's save backup metadata (never stores raw save binary files).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Backup display label (1-80 chars)."
+        },
+        "originalFileName": {
+          "type": "string",
+          "description": "Original memory card or save state filename (1-180 chars)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["MEMORY_CARD", "SAVE_STATE"],
+          "description": "Save category."
+        },
+        "emulatorId": {
+          "type": "string",
+          "description": "Associated emulator profile ID."
+        },
+        "saveFormat": {
+          "type": "string",
+          "description": "File extension / format tag (1-20 chars)."
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "Backup size in bytes."
+        },
+        "checksumSha256": {
+          "type": "string",
+          "description": "Optional verified SHA-256 hex digest."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "originalFileName",
+        "category",
+        "emulatorId",
+        "saveFormat",
+        "fileSizeBytes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudPreferences": {
+      "title": "CloudPreferences",
+      "description": "Synced launcher appearance and graphics guide preset preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["DARK", "LIGHT", "SYSTEM"]
+        },
+        "accentTheme": {
+          "type": "string",
+          "enum": ["FACTORY_LIME", "TITANIUM_SILVER", "RACING_RED", "ELECTRIC_BLUE", "DESERT_SAND", "MONOCHROME"]
+        },
+        "navigationStyle": {
+          "type": "string",
+          "enum": ["FLOATING_CAPSULE", "COMPACT_DOCK"]
+        },
+        "selectedGraphicsPreset": {
+          "type": "string",
+          "enum": ["BATTERY_SAVER", "BALANCED", "PERFORMANCE", "HIGH_QUALITY", "CUSTOM"]
+        },
+        "showArtwork": {
+          "type": "boolean"
+        },
+        "reducedTransparency": {
+          "type": "boolean"
+        },
+        "reducedMotion": {
+          "type": "boolean"
+        },
+        "backgroundDim": {
+          "type": "number"
+        },
+        "glassTransparency": {
+          "type": "number"
+        },
+        "blurIntensity": {
+          "type": "number"
+        },
+        "animationSpeed": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "themeMode",
+        "accentTheme",
+        "navigationStyle",
+        "selectedGraphicsPreset",
+        "showArtwork",
+        "reducedTransparency",
+        "reducedMotion",
+        "backgroundDim",
+        "glassTransparency",
+        "blurIntensity",
+        "animationSpeed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/gameProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/CloudGameProfile" },
+      "description": "Per-user synced ISO profile metadata (no ISO binaries)."
+    },
+    "/users/{userId}/saveCatalog/{backupId}": {
+      "schema": { "$ref": "#/entities/CloudSaveCatalogEntry" },
+      "description": "Per-user synced save backup catalog index (no raw save files)."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/CloudPreferences" },
+      "description": "Per-user synced launcher appearance and guide preset preferences."
+    }
+  }
+}

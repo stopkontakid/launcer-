@@ -1,0 +1,177 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net — deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidCloudGameProfile(data, ownerUid) {
+      return data.userId is string &&
+             data.userId == ownerUid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180 &&
+             data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 20000000000 &&
+             (!('detectedSerial' in data) || (data.detectedSerial is string && data.detectedSerial.size() <= 32)) &&
+             (!('detectedRegion' in data) || (data.detectedRegion is string && data.detectedRegion.size() <= 24)) &&
+             (!('checksumSha256' in data) || (data.checksumSha256 is string && data.checksumSha256.size() <= 64)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudSaveCatalogEntry(data, ownerUid) {
+      return data.userId is string &&
+             data.userId == ownerUid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.originalFileName is string && data.originalFileName.size() >= 1 && data.originalFileName.size() <= 180 &&
+             data.category in ['MEMORY_CARD', 'SAVE_STATE'] &&
+             data.emulatorId is string && data.emulatorId.size() >= 1 && data.emulatorId.size() <= 64 &&
+             data.saveFormat is string && data.saveFormat.size() >= 1 && data.saveFormat.size() <= 20 &&
+             data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 1000000000 &&
+             (!('checksumSha256' in data) || (data.checksumSha256 is string && data.checksumSha256.size() <= 64)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudPreferences(data, ownerUid) {
+      return data.userId is string &&
+             data.userId == ownerUid &&
+             data.themeMode in ['DARK', 'LIGHT', 'SYSTEM'] &&
+             data.accentTheme in ['FACTORY_LIME', 'TITANIUM_SILVER', 'RACING_RED', 'ELECTRIC_BLUE', 'DESERT_SAND', 'MONOCHROME'] &&
+             data.navigationStyle in ['FLOATING_CAPSULE', 'COMPACT_DOCK'] &&
+             data.selectedGraphicsPreset in ['BATTERY_SAVER', 'BALANCED', 'PERFORMANCE', 'HIGH_QUALITY', 'CUSTOM'] &&
+             data.showArtwork is bool &&
+             data.reducedTransparency is bool &&
+             data.reducedMotion is bool &&
+             (data.backgroundDim is float || data.backgroundDim is int) && data.backgroundDim >= 0.0 && data.backgroundDim <= 0.85 &&
+             (data.glassTransparency is float || data.glassTransparency is int) && data.glassTransparency >= 0.45 && data.glassTransparency <= 0.96 &&
+             (data.blurIntensity is float || data.blurIntensity is int) && data.blurIntensity >= 0.0 && data.blurIntensity <= 1.0 &&
+             (data.animationSpeed is float || data.animationSpeed is int) && data.animationSpeed >= 0.5 && data.animationSpeed <= 2.0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Per-user synced ISO profile metadata (no ISO binaries or local URIs)
+    match /users/{userId}/gameProfiles/{profileId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(profileId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(profileId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'fileName', 'fileSizeBytes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'fileName', 'fileSizeBytes',
+                         'detectedSerial', 'detectedRegion', 'checksumSha256',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCloudGameProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(profileId) &&
+                       isValidCloudGameProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'fileName', 'fileSizeBytes',
+                         'detectedSerial', 'detectedRegion', 'checksumSha256',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(profileId);
+    }
+
+    // Per-user synced save backup catalog index (no raw save files)
+    match /users/{userId}/saveCatalog/{backupId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(backupId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(backupId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'originalFileName', 'category',
+                         'emulatorId', 'saveFormat', 'fileSizeBytes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'originalFileName', 'category',
+                         'emulatorId', 'saveFormat', 'fileSizeBytes', 'checksumSha256',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCloudSaveCatalogEntry(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(backupId) &&
+                       isValidCloudSaveCatalogEntry(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'originalFileName', 'category',
+                         'emulatorId', 'saveFormat', 'fileSizeBytes', 'checksumSha256',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(backupId);
+    }
+
+    // Per-user synced appearance & graphics guide preferences
+    match /users/{userId}/preferences/{prefId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(prefId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(prefId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'themeMode', 'accentTheme', 'navigationStyle',
+                         'selectedGraphicsPreset', 'showArtwork', 'reducedTransparency',
+                         'reducedMotion', 'backgroundDim', 'glassTransparency',
+                         'blurIntensity', 'animationSpeed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'themeMode', 'accentTheme', 'navigationStyle',
+                         'selectedGraphicsPreset', 'showArtwork', 'reducedTransparency',
+                         'reducedMotion', 'backgroundDim', 'glassTransparency',
+                         'blurIntensity', 'animationSpeed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCloudPreferences(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(prefId) &&
+                       isValidCloudPreferences(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'themeMode', 'accentTheme', 'navigationStyle',
+                         'selectedGraphicsPreset', 'showArtwork', 'reducedTransparency',
+                         'reducedMotion', 'backgroundDim', 'glassTransparency',
+                         'blurIntensity', 'animationSpeed', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(prefId);
+    }
+  }
+}

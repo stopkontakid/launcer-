@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="obsidian_bg">#FF090B0E</color>
+    <color name="obsidian_bg_secondary">#FF101318</color>
+    <color name="obsidian_surface">#FF191D23</color>
+    <color name="factory_lime">#FFC5EF43</color>
+    <color name="text_primary">#FFF4F5F7</color>
+</resources>
