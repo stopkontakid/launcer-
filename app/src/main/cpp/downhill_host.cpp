@@ -7,6 +7,8 @@
 #include <chrono>
 #include <cstring>
 #include <cstdint>
+#include <cstdarg>
+#include <cstdio>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 #include <android/log.h>
@@ -49,8 +51,36 @@ enum retro_pixel_format {
 
 static constexpr unsigned RETRO_ENVIRONMENT_SET_PIXEL_FORMAT = 10;
 static constexpr unsigned RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY = 9;
+static constexpr unsigned RETRO_ENVIRONMENT_GET_LOG_INTERFACE = 27;
 static constexpr unsigned RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY = 31;
 static constexpr unsigned RETRO_ENVIRONMENT_GET_CAN_DUPE = 3;
+
+enum retro_log_level {
+    RETRO_LOG_DEBUG = 0,
+    RETRO_LOG_INFO = 1,
+    RETRO_LOG_WARN = 2,
+    RETRO_LOG_ERROR = 3
+};
+
+typedef void (*retro_log_printf_t)(enum retro_log_level level, const char* fmt, ...);
+
+struct retro_log_callback {
+    retro_log_printf_t log;
+};
+
+static void retro_log_android(enum retro_log_level level, const char* fmt, ...) {
+    if (!fmt) return;
+    int prio = ANDROID_LOG_INFO;
+    if (level == RETRO_LOG_DEBUG) prio = ANDROID_LOG_DEBUG;
+    else if (level == RETRO_LOG_WARN) prio = ANDROID_LOG_WARN;
+    else if (level == RETRO_LOG_ERROR) prio = ANDROID_LOG_ERROR;
+    char buf[1024];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, args);
+    va_end(args);
+    __android_log_print(prio, "PlayCore", "%s", buf);
+}
 
 static constexpr unsigned RETRO_DEVICE_JOYPAD = 1;
 static constexpr unsigned RETRO_DEVICE_ANALOG = 5;
@@ -99,6 +129,7 @@ static std::string g_systemDir;
 static std::string g_saveDir;
 static std::string g_lastError;
 static std::mutex g_errMutex;
+static std::mutex g_initMutex;
 static std::thread g_emuThread;
 
 static void setLastError(const std::string& msg) {
@@ -124,6 +155,12 @@ static bool env_callback(unsigned cmd, void* data) {
         case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
             if (data) {
                 *reinterpret_cast<const char**>(data) = g_saveDir.c_str();
+                return true;
+            }
+            return false;
+        case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
+            if (data) {
+                reinterpret_cast<retro_log_callback*>(data)->log = retro_log_android;
                 return true;
             }
             return false;
@@ -228,6 +265,7 @@ static bool loadSymbol(void* handle, const char* name, T& outFn) {
 }
 
 static bool loadPlayCoreLocked() {
+    std::lock_guard<std::mutex> initLock(g_initMutex);
     if (g_coreLoaded.load()) return true;
 
     void* handle = dlopen("libplay_libretro.so", RTLD_LAZY | RTLD_LOCAL);

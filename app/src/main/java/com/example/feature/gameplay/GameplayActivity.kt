@@ -81,7 +81,9 @@ import com.example.core.glass.TactilePrimaryButton
 import com.example.data.model.AppearanceSettings
 import com.example.ui.theme.DDLauncherTheme
 import com.example.ui.theme.LocalDDTokens
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 class GameplayActivity : ComponentActivity() {
 
@@ -189,22 +191,35 @@ private fun GameplayScreenContent(
 ) {
     val tokens = LocalDDTokens.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    var status by remember { mutableStateOf<NativeCoreStatus>(NativeCoreStatus.Ready()) }
+    var status by remember { mutableStateOf<NativeCoreStatus>(NativeCoreStatus.Ready("Initializing…")) }
+    var surfaceReady by remember { mutableStateOf(false) }
     var paused by remember { mutableStateOf(false) }
     var showControls by remember { mutableStateOf(true) }
     var frames by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(isoUriString) {
-        val probe = NativeCoreBridge.probeStatus(context)
-        if (probe is NativeCoreStatus.Missing) {
-            status = probe
+    LaunchedEffect(isoUriString, surfaceReady) {
+        val bundled = NativeCoreBridge.inspectBundleStatus(context)
+        if (bundled is NativeCoreStatus.Missing || bundled is NativeCoreStatus.Error) {
+            status = bundled
+            return@LaunchedEffect
+        }
+        if (!surfaceReady) {
             return@LaunchedEffect
         }
         if (isoUriString.isNullOrBlank()) {
             status = NativeCoreStatus.Error("No ISO disc image URI was provided.")
             return@LaunchedEffect
         }
-        val result = NativeCoreBridge.startGameWithZeroCopyUri(context, Uri.parse(isoUriString))
+        val result = withContext(Dispatchers.IO) {
+            val probe = NativeCoreBridge.probeStatus(context)
+            if (probe is NativeCoreStatus.Missing) {
+                return@withContext Result.failure<String>(IllegalStateException(probe.reason))
+            }
+            if (probe is NativeCoreStatus.Error) {
+                return@withContext Result.failure<String>(IllegalStateException(probe.message))
+            }
+            NativeCoreBridge.startGameWithZeroCopyUri(context, Uri.parse(isoUriString))
+        }
         status = result.fold(
             onSuccess = { fdPath -> NativeCoreStatus.Running(isoName, fdPath) },
             onFailure = { err -> NativeCoreStatus.Error(err.localizedMessage ?: "Failed to boot ISO in Play! core.") }
@@ -231,11 +246,13 @@ private fun GameplayScreenContent(
                     holder.addCallback(object : SurfaceHolder.Callback {
                         override fun surfaceCreated(holder: SurfaceHolder) {
                             NativeCoreBridge.attachSurface(holder.surface)
+                            surfaceReady = true
                         }
 
                         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
 
                         override fun surfaceDestroyed(holder: SurfaceHolder) {
+                            surfaceReady = false
                             NativeCoreBridge.detachSurface()
                         }
                     })

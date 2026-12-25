@@ -7,6 +7,7 @@ import android.view.Surface
 import java.io.File
 
 sealed class NativeCoreStatus {
+    data class Bundled(val hostPresent: Boolean, val corePresent: Boolean) : NativeCoreStatus()
     data class Ready(val coreName: String = "Play! (libplay_libretro.so)") : NativeCoreStatus()
     data class Missing(val reason: String) : NativeCoreStatus()
     data class Running(val isoLabel: String, val isoPath: String) : NativeCoreStatus()
@@ -65,6 +66,42 @@ object NativeCoreBridge {
         }
     }
 
+    /**
+     * Pure passive file-presence check inside nativeLibraryDir.
+     * NEVER calls System.loadLibrary(), dlopen(), or retro_init(), so startup cannot hit
+     * native SIGSEGV/abort crashes before the user taps Play Game.
+     */
+    fun inspectBundleStatus(context: Context): NativeCoreStatus {
+        return try {
+            val nativeDir = context.applicationInfo.nativeLibraryDir
+            if (nativeDir.isNullOrBlank()) {
+                return NativeCoreStatus.Missing(
+                    reason = "Native library directory is unavailable on this device."
+                )
+            }
+            val dir = File(nativeDir)
+            val hostPresent = File(dir, "libdownhill_host.so").exists()
+            val corePresent = File(dir, "libplay_libretro.so").exists()
+            if (hostPresent && corePresent) {
+                NativeCoreStatus.Bundled(hostPresent = true, corePresent = true)
+            } else {
+                val missing = buildList {
+                    if (!hostPresent) add("libdownhill_host.so")
+                    if (!corePresent) add("libplay_libretro.so")
+                }.joinToString(", ")
+                NativeCoreStatus.Missing(
+                    reason = "Missing native library ($missing). Build via GitHub Actions Android NDK + CMake (-DBUILD_LIBRETRO_CORE=ON) and install the arm64-v8a APK."
+                )
+            }
+        } catch (e: Exception) {
+            NativeCoreStatus.Error(e.localizedMessage ?: "Failed to inspect native libraries.")
+        }
+    }
+
+    /**
+     * Active native probe — ONLY invoke on demand (e.g., when Play is pressed inside
+     * GameplayActivity on a background thread, or when the user taps Test Core Load).
+     */
     fun probeStatus(context: Context): NativeCoreStatus {
         if (!ensureHostLoaded()) {
             return NativeCoreStatus.Missing(

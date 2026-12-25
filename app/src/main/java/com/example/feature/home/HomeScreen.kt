@@ -117,7 +117,7 @@ fun HomeScreen(
         ?.takeIf { it.isNotBlank() }
         ?: R.drawable.img_dd_hero_banner
 
-    val isCoreReady = state.coreStatus is NativeCoreStatus.Ready
+    val isCoreReady = state.coreStatus is NativeCoreStatus.Ready || state.coreStatus is NativeCoreStatus.Bundled
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWide = maxWidth > maxHeight && maxWidth >= 600.dp
@@ -647,7 +647,8 @@ private fun HomeTelemetrySection(
     onPickBios: () -> Unit
 ) {
     val tokens = LocalDDTokens.current
-    val coreLabel = when (val c = state.coreStatus) {
+    val coreLabel = when (state.coreStatus) {
+        is NativeCoreStatus.Bundled -> "Bundled (Lazy Load)"
         is NativeCoreStatus.Ready -> "Play! Core Ready"
         is NativeCoreStatus.Missing -> "NDK Build Required"
         is NativeCoreStatus.Error -> "Core Error"

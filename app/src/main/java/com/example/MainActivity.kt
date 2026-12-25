@@ -153,7 +153,6 @@ private fun DDLauncherApp(
     val homeVm: HomeViewModel = viewModel(factory = HomeViewModel.factory(context, container))
     val libraryVm: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(context, container))
     val savesVm: SavesViewModel = viewModel(factory = SavesViewModel.factory(container))
-    val aiStudioVm: AiStudioViewModel = viewModel(factory = AiStudioViewModel.factory(context, container))
     val latestLaunch by container.emulatorRepository.latestLaunch.collectAsStateWithLifecycle(initialValue = null)
 
     StudioBackdropCanvas {
@@ -226,6 +225,9 @@ private fun DDLauncherApp(
                     )
                 }
                 composable(Routes.AI_STUDIO) {
+                    val aiStudioVm: AiStudioViewModel = viewModel(
+                        factory = AiStudioViewModel.factory(context, container)
+                    )
                     AiStudioScreen(
                         viewModel = aiStudioVm,
                         onBack = { navController.popBackStack() }

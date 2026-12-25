@@ -76,7 +76,7 @@ class HomeViewModel(
         }
     ) { settings, games, saves, latestLaunch, (sheet, banner, _) ->
         val activeGame = games.firstOrNull { it.id == settings.activeGameId } ?: games.firstOrNull()
-        val coreStatus = NativeCoreBridge.probeStatus(context)
+        val coreStatus = NativeCoreBridge.inspectBundleStatus(context)
         val latestBackup = if (activeGame != null) {
             saves.firstOrNull { it.gameProfileId == activeGame.id } ?: saves.firstOrNull()
         } else {
@@ -112,8 +112,17 @@ class HomeViewModel(
     }
 
     fun showCoreStatusDialog() {
-        val core = NativeCoreBridge.probeStatus(context)
+        val core = NativeCoreBridge.inspectBundleStatus(context)
         when (core) {
+            is NativeCoreStatus.Bundled -> {
+                _launchSheet.value = LaunchSheetState.CoreInfo(
+                    title = "Play! Core Bundled",
+                    reason = "Native libraries (libdownhill_host.so & libplay_libretro.so) are installed. Core loading is deferred until you tap Play Game so the launcher stays fast and crash-free.",
+                    canProceedToGameplay = uiState.value.activeGame != null,
+                    isoUri = uiState.value.activeGame?.isoUri,
+                    isoName = uiState.value.activeGame?.displayName
+                )
+            }
             is NativeCoreStatus.Ready -> {
                 _launchSheet.value = LaunchSheetState.CoreInfo(
                     title = "Play! Core Ready",

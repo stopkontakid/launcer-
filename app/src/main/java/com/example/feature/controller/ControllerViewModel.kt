@@ -31,7 +31,8 @@ data class ControllerTelemetryState(
 )
 
 class ControllerViewModel(context: Context) : ViewModel() {
-    private val inputManager = context.getSystemService(Context.INPUT_SERVICE) as InputManager
+    private val inputManager: InputManager? =
+        context.getSystemService(Context.INPUT_SERVICE) as? InputManager
     private val _state = MutableStateFlow(ControllerTelemetryState())
     val state: StateFlow<ControllerTelemetryState> = _state.asStateFlow()
 
@@ -51,13 +52,15 @@ class ControllerViewModel(context: Context) : ViewModel() {
 
     init {
         refreshDevices()
-        inputManager.registerInputDeviceListener(deviceListener, null)
+        runCatching { inputManager?.registerInputDeviceListener(deviceListener, null) }
     }
 
     fun refreshDevices(notice: String? = null) {
-        val list = InputDevice.getDeviceIds()
-            .toList()
-            .mapNotNull { id -> InputDevice.getDevice(id) }
+        val list = runCatching {
+            InputDevice.getDeviceIds()
+                .toList()
+                .mapNotNull { id -> InputDevice.getDevice(id) }
+        }.getOrDefault(emptyList())
             .filter { device ->
                 val sources = device.sources
                 val isGamepad = (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
@@ -149,6 +152,6 @@ class ControllerViewModel(context: Context) : ViewModel() {
 
     override fun onCleared() {
         super.onCleared()
-        runCatching { inputManager.unregisterInputDeviceListener(deviceListener) }
+        runCatching { inputManager?.unregisterInputDeviceListener(deviceListener) }
     }
 }

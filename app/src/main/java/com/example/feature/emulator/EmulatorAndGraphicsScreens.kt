@@ -27,7 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -48,7 +48,9 @@ import com.example.data.model.GraphicsGuideCatalog
 import com.example.data.model.GraphicsPreset
 import com.example.data.repository.AppContainer
 import com.example.ui.theme.LocalDDTokens
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun EmulatorCenterScreen(
@@ -59,23 +61,29 @@ fun EmulatorCenterScreen(
     onOpenGraphicsGuide: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val tokens = LocalDDTokens.current
-    var probeTick by remember { mutableIntStateOf(0) }
-    val coreStatus = remember(context, probeTick) { NativeCoreBridge.probeStatus(context) }
-    val isReady = coreStatus is NativeCoreStatus.Ready || coreStatus is NativeCoreStatus.Running || coreStatus is NativeCoreStatus.Paused
+    var coreStatus by remember(context) { mutableStateOf(NativeCoreBridge.inspectBundleStatus(context)) }
+    var probing by remember { mutableStateOf(false) }
+    val isReady = coreStatus is NativeCoreStatus.Bundled ||
+        coreStatus is NativeCoreStatus.Ready ||
+        coreStatus is NativeCoreStatus.Running ||
+        coreStatus is NativeCoreStatus.Paused
     val statusBadge = when (coreStatus) {
+        is NativeCoreStatus.Bundled -> "BUNDLED"
         is NativeCoreStatus.Ready -> "CORE READY"
         is NativeCoreStatus.Running -> "RUNNING"
         is NativeCoreStatus.Paused -> "PAUSED"
         is NativeCoreStatus.Missing -> "NDK PENDING"
         is NativeCoreStatus.Error -> "ERROR"
     }
-    val statusDetail = when (coreStatus) {
-        is NativeCoreStatus.Ready -> "Embedded host and Play! Libretro core (${coreStatus.coreName}) loaded cleanly."
+    val statusDetail = when (val s = coreStatus) {
+        is NativeCoreStatus.Bundled -> "libdownhill_host.so and libplay_libretro.so are bundled. Loading is deferred until Play Game or Test Core Load is tapped."
+        is NativeCoreStatus.Ready -> "Embedded host and Play! Libretro core (${s.coreName}) loaded cleanly."
         is NativeCoreStatus.Running -> "Active standalone Play! session is running in-process."
         is NativeCoreStatus.Paused -> "Standalone Play! session is paused."
-        is NativeCoreStatus.Missing -> coreStatus.reason
-        is NativeCoreStatus.Error -> coreStatus.message
+        is NativeCoreStatus.Missing -> s.reason
+        is NativeCoreStatus.Error -> s.message
     }
 
     Column(
@@ -101,10 +109,10 @@ fun EmulatorCenterScreen(
                 }
             }
             IconButton(
-                onClick = { probeTick++ },
+                onClick = { coreStatus = NativeCoreBridge.inspectBundleStatus(context) },
                 modifier = Modifier.testTag("core_probe_refresh_button")
             ) {
-                Icon(Icons.Rounded.Refresh, "Re-probe native core", tint = tokens.textSecondary)
+                Icon(Icons.Rounded.Refresh, "Refresh bundled core check", tint = tokens.textSecondary)
             }
         }
 
@@ -139,9 +147,19 @@ fun EmulatorCenterScreen(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 TactilePrimaryButton(
-                    text = "Re-Check Native Core",
+                    text = if (probing) "Testing Core Load…" else "Test Core Load (On Demand)",
                     icon = Icons.Outlined.Memory,
-                    onClick = { probeTick++ },
+                    enabled = !probing,
+                    onClick = {
+                        scope.launch {
+                            probing = true
+                            val result = withContext(Dispatchers.IO) {
+                                NativeCoreBridge.probeStatus(context)
+                            }
+                            coreStatus = result
+                            probing = false
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     testTag = "recheck_native_core_button"
                 )

@@ -114,6 +114,7 @@ fun StudioBackdropCanvas(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
+            if (w <= 0f || h <= 0f) return@Canvas
 
             // Soft drifting titanium light orbs behind the glass UI
             val orb1Center = Offset(w * (0.18f + 0.08f * effectiveDrift), h * (0.16f + 0.04f * effectiveDrift))
@@ -594,7 +595,8 @@ fun TactilePrimaryButton(
                     val reach = (size.height * 0.42f + 16.dp.toPx()) * p
                     val dx = cos(angle).toFloat() * reach * (if (idx < 4) 2.2f else 0.9f)
                     val dy = sin(angle).toFloat() * reach
-                    val r = (4.dp.toPx() + (idx % 2) * 2.5.dp.toPx()) * (1f - p * 0.45f)
+                    val r = ((4.dp.toPx() + (idx % 2) * 2.5.dp.toPx()) * (1f - p * 0.45f)).coerceAtLeast(1f)
+                    val glowRadius = (r * 2.2f).coerceAtLeast(1f)
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
@@ -603,9 +605,9 @@ fun TactilePrimaryButton(
                                 Color.Transparent
                             ),
                             center = Offset(cx + dx, cy + dy),
-                            radius = r * 2.2f
+                            radius = glowRadius
                         ),
-                        radius = r * 2.2f,
+                        radius = glowRadius,
                         center = Offset(cx + dx, cy + dy)
                     )
                 }
