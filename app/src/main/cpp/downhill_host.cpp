@@ -25,6 +25,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <mutex>
@@ -38,15 +39,24 @@
 // Libretro ABI constants & structs (binary-compatible with arm64-v8a jpd002/Play-)
 static const void* const RETRO_HW_FRAME_BUFFER_VALID = reinterpret_cast<const void*>(-1);
 
+static constexpr unsigned RETRO_ENVIRONMENT_SET_MESSAGE = 1;
+static constexpr unsigned RETRO_ENVIRONMENT_GET_OVERSCAN = 2;
 static constexpr unsigned RETRO_ENVIRONMENT_GET_CAN_DUPE = 3;
 static constexpr unsigned RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY = 9;
 static constexpr unsigned RETRO_ENVIRONMENT_SET_PIXEL_FORMAT = 10;
+static constexpr unsigned RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS = 11;
 static constexpr unsigned RETRO_ENVIRONMENT_SET_HW_RENDER = 14;
 static constexpr unsigned RETRO_ENVIRONMENT_GET_VARIABLE = 15;
 static constexpr unsigned RETRO_ENVIRONMENT_SET_VARIABLES = 16;
 static constexpr unsigned RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE = 17;
+static constexpr unsigned RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME = 18;
+static constexpr unsigned RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE = 23;
 static constexpr unsigned RETRO_ENVIRONMENT_GET_LOG_INTERFACE = 27;
 static constexpr unsigned RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY = 31;
+static constexpr unsigned RETRO_ENVIRONMENT_SET_CONTROLLER_INFO = 35;
+static constexpr unsigned RETRO_ENVIRONMENT_GET_LANGUAGE = 39;
+static constexpr unsigned RETRO_ENVIRONMENT_GET_INPUT_BITMASKS = 51;
+static constexpr unsigned RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION = 52;
 static constexpr unsigned RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER = 56;
 
 static constexpr unsigned RETRO_DEVICE_JOYPAD = 1;
@@ -107,6 +117,11 @@ struct retro_system_av_info {
 typedef void (*retro_log_printf_t)(enum retro_log_level level, const char* fmt, ...);
 struct retro_log_callback {
     retro_log_printf_t log;
+};
+
+struct retro_variable {
+    const char* key;
+    const char* value;
 };
 
 typedef void (*retro_proc_address_t)(void);
@@ -410,25 +425,74 @@ static bool initEglForWindow(ANativeWindow* window, bool needDepth, bool needSte
     return true;
 }
 
+static std::atomic<int> g_envLogCount{0};
+static std::atomic<int> g_coreLogCount{0};
+
 static void retro_log_android(enum retro_log_level level, const char* fmt, ...) {
     if (!fmt) return;
     int prio = ANDROID_LOG_INFO;
     if (level == RETRO_LOG_DEBUG) prio = ANDROID_LOG_DEBUG;
     else if (level == RETRO_LOG_WARN) prio = ANDROID_LOG_WARN;
     else if (level == RETRO_LOG_ERROR) prio = ANDROID_LOG_ERROR;
-    char buf[1024];
+    char buf[512];
     va_list args;
     va_start(args, fmt);
     vsnprintf(buf, sizeof(buf), fmt, args);
     va_end(args);
     __android_log_print(prio, "PlayCore", "%s", buf);
+
+    // Strip trailing newlines and mirror early/error logs into last_play_boot.log
+    size_t len = strlen(buf);
+    while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) {
+        buf[--len] = '\0';
+    }
+    if (len > 0 && (level >= RETRO_LOG_WARN || g_coreLogCount.fetch_add(1) < 20)) {
+        char line[160];
+        snprintf(line, sizeof(line), "PlayCore: %.140s", buf);
+        writeBreadcrumb(line);
+    }
 }
 
 static bool env_callback(unsigned cmd, void* data) {
+    if (g_envLogCount.fetch_add(1) < 40) {
+        char msg[64];
+        snprintf(msg, sizeof(msg), "env_cmd=%u", cmd);
+        writeBreadcrumb(msg);
+    }
     switch (cmd) {
+        case RETRO_ENVIRONMENT_SET_MESSAGE:
+            return true;
+        case RETRO_ENVIRONMENT_GET_OVERSCAN:
+            if (data) {
+                *reinterpret_cast<bool*>(data) = false;
+                return true;
+            }
+            return false;
         case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
             if (data) {
                 g_pixelFormat.store(*reinterpret_cast<int*>(data));
+                return true;
+            }
+            return false;
+        case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
+            return true;
+        case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME:
+            return true;
+        case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:
+            return true;
+        case RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE:
+            return false;
+        case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
+            return false;
+        case RETRO_ENVIRONMENT_GET_LANGUAGE:
+            if (data) {
+                *reinterpret_cast<unsigned*>(data) = 0; // RETRO_LANGUAGE_ENGLISH
+                return true;
+            }
+            return false;
+        case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
+            if (data) {
+                *reinterpret_cast<unsigned*>(data) = 0; // Use legacy SET_VARIABLES
                 return true;
             }
             return false;
@@ -485,6 +549,15 @@ static bool env_callback(unsigned cmd, void* data) {
         case RETRO_ENVIRONMENT_SET_VARIABLES:
             return true;
         case RETRO_ENVIRONMENT_GET_VARIABLE:
+            if (data) {
+                auto* var = reinterpret_cast<retro_variable*>(data);
+                if (var->key && g_envLogCount.load() < 45) {
+                    char msg[128];
+                    snprintf(msg, sizeof(msg), "get_var=%.100s", var->key);
+                    writeBreadcrumb(msg);
+                }
+                var->value = nullptr;
+            }
             return false;
         default:
             return false;
@@ -620,6 +693,8 @@ static bool loadPlayCoreLocked() {
         return false;
     }
 
+    g_envLogCount.store(0);
+    g_coreLogCount.store(0);
     core.set_environment(env_callback);
     core.set_video_refresh(video_refresh_callback);
     core.set_audio_sample(audio_sample_callback);
@@ -628,7 +703,17 @@ static bool loadPlayCoreLocked() {
     core.set_input_state(input_state_callback);
 
     writeBreadcrumb("retro_init_enter");
-    core.init();
+    try {
+        core.init();
+    } catch (const std::exception& e) {
+        setLastError(std::string("Exception in retro_init: ") + e.what());
+        dlclose(handle);
+        return false;
+    } catch (...) {
+        setLastError("Unknown C++ exception inside Play! retro_init().");
+        dlclose(handle);
+        return false;
+    }
     writeBreadcrumb("retro_init_ok");
 
     g_core = core;
@@ -782,6 +867,13 @@ Java_com_example_core_emulator_NativeCoreBridge_nativeInit(
     g_saveDir = savePtr ? savePtr : "";
     env->ReleaseStringUTFChars(systemDir, sysPtr);
     env->ReleaseStringUTFChars(saveDir, savePtr);
+
+    if (!g_saveDir.empty()) {
+        setenv("HOME", g_saveDir.c_str(), 1);
+        setenv("XDG_CONFIG_HOME", g_saveDir.c_str(), 1);
+        setenv("XDG_DATA_HOME", g_saveDir.c_str(), 1);
+        setenv("TMPDIR", g_saveDir.c_str(), 1);
+    }
 
     if (!g_systemDir.empty()) {
         snprintf(g_logFilePath, sizeof(g_logFilePath), "%s/last_play_boot.log", g_systemDir.c_str());

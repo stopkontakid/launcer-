@@ -211,7 +211,7 @@ private fun GameplayScreenContent(
         if (retryTick == 0L) {
             val prevLog = NativeCoreBridge.readLastBootLog(context)
             if (prevLog != null && prevLog.contains("CRASH_SIGNAL=")) {
-                val tail = prevLog.lineSequence().toList().takeLast(6).joinToString("\n")
+                val tail = prevLog.lineSequence().toList().takeLast(14).joinToString("\n")
                 status = NativeCoreStatus.Error(
                     "Previous Play! boot crashed.\n$tail\n\nTap Back to Launcher, or Retry after checking ISO/BIOS."
                 )
@@ -241,7 +241,7 @@ private fun GameplayScreenContent(
             onSuccess = { fdPath -> NativeCoreStatus.Running(isoName, fdPath) },
             onFailure = { err ->
                 val logTail = NativeCoreBridge.readLastBootLog(context)
-                    ?.lineSequence()?.toList()?.takeLast(5)?.joinToString("\n")
+                    ?.lineSequence()?.toList()?.takeLast(12)?.joinToString("\n")
                 val baseMsg = err.localizedMessage ?: "Failed to boot ISO in Play! core."
                 NativeCoreStatus.Error(
                     if (!logTail.isNullOrBlank()) "$baseMsg\n\n$logTail" else baseMsg
