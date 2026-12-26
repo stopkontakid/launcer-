@@ -119,9 +119,9 @@ jobs:
             -DANDROID_STL=c++_shared \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache 2>&1 | tee host_build.log
 
-          "$CMAKE_BIN" --build build_host --config Release -j"$(nproc)"
+          "$CMAKE_BIN" --build build_host --config Release -j"$(nproc)" 2>&1 | tee -a host_build.log
           cp build_host/libdownhill_host.so app/src/main/jniLibs/arm64-v8a/libdownhill_host.so
           ls -lh app/src/main/jniLibs/arm64-v8a/
 
@@ -153,6 +153,10 @@ jobs:
           if [ -f play_build.log ]; then
             echo "--- Play! NDK Build ---"
             grep -n -C 3 -E "error:|FAILED:|CMake Error" play_build.log | tail -n 50 || true
+          fi
+          if [ -f host_build.log ]; then
+            echo "--- Downhill Host NDK Build ---"
+            grep -n -C 3 -E "error:|FAILED:|CMake Error|undefined reference" host_build.log | tail -n 50 || tail -n 40 host_build.log
           fi
           if [ -f build.log ]; then
             echo "--- Gradle Build ---"

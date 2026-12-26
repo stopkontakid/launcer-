@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <exception>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -35,7 +36,7 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 // Libretro ABI constants & structs (binary-compatible with arm64-v8a jpd002/Play-)
-static constexpr const void* RETRO_HW_FRAME_BUFFER_VALID = reinterpret_cast<const void*>(-1);
+static const void* const RETRO_HW_FRAME_BUFFER_VALID = reinterpret_cast<const void*>(-1);
 
 static constexpr unsigned RETRO_ENVIRONMENT_GET_CAN_DUPE = 3;
 static constexpr unsigned RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY = 9;
@@ -155,7 +156,7 @@ struct LibretroCore {
 // Async-signal-safe crash breadcrumb state
 static char g_logFilePath[512] = {0};
 static char g_currentStage[128] = "idle";
-static struct sigaction g_prevSigActions[32];
+static struct sigaction g_prevSigActions[32]{};
 static std::atomic<bool> g_signalsInstalled{false};
 
 static void writeBreadcrumb(const char* msg) {
@@ -244,7 +245,7 @@ static std::atomic<bool> g_paused{false};
 static std::atomic<bool> g_resetRequested{false};
 static std::atomic<int> g_pixelFormat{RETRO_PIXEL_FORMAT_XRGB8888};
 static std::atomic<int32_t> g_buttonMask{0};
-static std::atomic<int16_t> g_axes[4] = {0, 0, 0, 0};
+static std::atomic<int16_t> g_axes[4]{};
 static std::atomic<int64_t> g_frameCount{0};
 
 static std::string g_systemDir;
