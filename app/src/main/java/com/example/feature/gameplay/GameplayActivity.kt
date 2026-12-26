@@ -35,8 +35,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Info
@@ -197,11 +199,26 @@ private fun GameplayScreenContent(
     var showControls by remember { mutableStateOf(true) }
     var frames by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(isoUriString, surfaceReady) {
+    var retryTick by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(isoUriString, surfaceReady, retryTick) {
         val bundled = NativeCoreBridge.inspectBundleStatus(context)
         if (bundled is NativeCoreStatus.Missing || bundled is NativeCoreStatus.Error) {
             status = bundled
             return@LaunchedEffect
+        }
+        // If the previous boot crashed with a native signal, surface the exact stage instead of loop-crashing
+        if (retryTick == 0L) {
+            val prevLog = NativeCoreBridge.readLastBootLog(context)
+            if (prevLog != null && prevLog.contains("CRASH_SIGNAL=")) {
+                val tail = prevLog.lineSequence().toList().takeLast(6).joinToString("\n")
+                status = NativeCoreStatus.Error(
+                    "Previous Play! boot crashed.\n$tail\n\nTap Back to Launcher, or Retry after checking ISO/BIOS."
+                )
+                return@LaunchedEffect
+            }
+        } else {
+            NativeCoreBridge.clearLastBootLog(context)
         }
         if (!surfaceReady) {
             return@LaunchedEffect
@@ -222,7 +239,14 @@ private fun GameplayScreenContent(
         }
         status = result.fold(
             onSuccess = { fdPath -> NativeCoreStatus.Running(isoName, fdPath) },
-            onFailure = { err -> NativeCoreStatus.Error(err.localizedMessage ?: "Failed to boot ISO in Play! core.") }
+            onFailure = { err ->
+                val logTail = NativeCoreBridge.readLastBootLog(context)
+                    ?.lineSequence()?.toList()?.takeLast(5)?.joinToString("\n")
+                val baseMsg = err.localizedMessage ?: "Failed to boot ISO in Play! core."
+                NativeCoreStatus.Error(
+                    if (!logTail.isNullOrBlank()) "$baseMsg\n\n$logTail" else baseMsg
+                )
+            }
         )
     }
 
@@ -289,7 +313,8 @@ private fun GameplayScreenContent(
                     ) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
-                            horizontalAlignment = Alignment.Start
+                            horizontalAlignment = Alignment.Start,
+                            modifier = Modifier.verticalScroll(rememberScrollState())
                         ) {
                             GlassChip(
                                 label = "NO FAKE EMULATION",
@@ -311,6 +336,18 @@ private fun GameplayScreenContent(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
+                                if (s is NativeCoreStatus.Error) {
+                                    GlassActionButton(
+                                        text = "Retry Boot",
+                                        icon = Icons.Rounded.Refresh,
+                                        onClick = {
+                                            status = NativeCoreStatus.Ready("Retrying…")
+                                            retryTick++
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        testTag = "gameplay_retry_button"
+                                    )
+                                }
                                 TactilePrimaryButton(
                                     text = "Back to Launcher",
                                     icon = Icons.AutoMirrored.Rounded.ArrowBack,

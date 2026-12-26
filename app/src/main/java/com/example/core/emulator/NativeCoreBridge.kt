@@ -50,6 +50,7 @@ object NativeCoreBridge {
     private var hostLoaded: Boolean = false
     private var loadError: String? = null
     private var activeIsoPfd: ParcelFileDescriptor? = null
+    private var pendingSurface: Surface? = null
 
     @Synchronized
     fun ensureHostLoaded(): Boolean {
@@ -58,6 +59,11 @@ object NativeCoreBridge {
             System.loadLibrary("downhill_host")
             hostLoaded = true
             loadError = null
+            pendingSurface?.let { surface ->
+                if (surface.isValid) {
+                    runCatching { nativeAttachSurface(surface) }
+                }
+            }
             true
         } catch (e: UnsatisfiedLinkError) {
             loadError = e.message ?: "Native host library libdownhill_host.so is not bundled in this build."
@@ -65,6 +71,19 @@ object NativeCoreBridge {
         } catch (e: Exception) {
             loadError = e.message ?: "Failed to load native host bridge."
             false
+        }
+    }
+
+    fun readLastBootLog(context: Context): String? = runCatching {
+        val file = File(context.filesDir, "play_system/last_play_boot.log")
+        if (!file.exists()) return@runCatching null
+        val text = file.readText().trim()
+        text.ifBlank { null }
+    }.getOrNull()
+
+    fun clearLastBootLog(context: Context) {
+        runCatching {
+            File(context.filesDir, "play_system/last_play_boot.log").delete()
         }
     }
 
@@ -201,11 +220,17 @@ object NativeCoreBridge {
         return runCatching { nativeInit(sysDir, saveDir) }.getOrDefault(false)
     }
 
+    @Synchronized
     fun attachSurface(surface: Surface) {
-        if (hostLoaded) runCatching { nativeAttachSurface(surface) }
+        pendingSurface = surface
+        if (hostLoaded && surface.isValid) {
+            runCatching { nativeAttachSurface(surface) }
+        }
     }
 
+    @Synchronized
     fun detachSurface() {
+        pendingSurface = null
         if (hostLoaded) runCatching { nativeDetachSurface() }
     }
 
