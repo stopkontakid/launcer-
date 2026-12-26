@@ -239,24 +239,30 @@ fun GlassContainer(
     Box(
         modifier = modifier
             .drawBehind {
-                if (drawCaustics) {
-                    val corner = 24.dp.toPx()
-                    val cyanAlpha = (if (tokens.isDark) 0.14f else 0.17f) * causticStrength
-                    val amberAlpha = (if (tokens.isDark) 0.12f else 0.18f) * causticStrength
-                    val spread = if (elevated) 6.dp.toPx() else 4.dp.toPx()
-                    // Left-bottom cyan dispersion shadow
-                    drawRoundRect(
-                        color = tokens.causticCyan.copy(alpha = cyanAlpha),
-                        topLeft = Offset(-spread, spread * 0.9f),
-                        size = Size(size.width * 0.72f, size.height),
-                        cornerRadius = CornerRadius(corner, corner)
+                if (drawCaustics && size.width > 0f && size.height > 0f) {
+                    val cyanAlpha = (if (tokens.isDark) 0.16f else 0.18f) * causticStrength
+                    val amberAlpha = (if (tokens.isDark) 0.13f else 0.17f) * causticStrength
+                    val spread = if (elevated) 10.dp.toPx() else 6.dp.toPx()
+                    val r = (size.height * 0.85f).coerceAtLeast(1f)
+                    val cyanCenter = Offset(size.width * 0.18f - spread * 0.4f, size.height + spread * 0.25f)
+                    val amberCenter = Offset(size.width * 0.82f + spread * 0.4f, size.height + spread * 0.25f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(tokens.causticCyan.copy(alpha = cyanAlpha), Color.Transparent),
+                            center = cyanCenter,
+                            radius = r * 1.45f
+                        ),
+                        radius = r * 1.45f,
+                        center = cyanCenter
                     )
-                    // Right-bottom warm amber dispersion shadow
-                    drawRoundRect(
-                        color = tokens.causticAmber.copy(alpha = amberAlpha),
-                        topLeft = Offset(size.width * 0.28f + spread, spread * 0.95f),
-                        size = Size(size.width * 0.72f, size.height),
-                        cornerRadius = CornerRadius(corner, corner)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(tokens.causticAmber.copy(alpha = amberAlpha), Color.Transparent),
+                            center = amberCenter,
+                            radius = r * 1.45f
+                        ),
+                        radius = r * 1.45f,
+                        center = amberCenter
                     )
                 }
             }

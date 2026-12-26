@@ -68,6 +68,13 @@ android {
     includeInApk = false
     includeInBundle = true
   }
+  packaging {
+    jniLibs {
+      // Ensures libdownhill_host.so, libplay_libretro.so, and libc++_shared.so extract
+      // cleanly into nativeLibraryDir for dlopen() across all Android ROMs (incl. ColorOS/Realme).
+      useLegacyPackaging = true
+    }
+  }
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files

@@ -2,9 +2,11 @@ package com.example.core.emulator
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.view.Surface
 import java.io.File
+import java.util.zip.ZipFile
 
 sealed class NativeCoreStatus {
     data class Bundled(val hostPresent: Boolean, val corePresent: Boolean) : NativeCoreStatus()
@@ -67,30 +69,76 @@ object NativeCoreBridge {
     }
 
     /**
-     * Pure passive file-presence check inside nativeLibraryDir.
-     * NEVER calls System.loadLibrary(), dlopen(), or retro_init(), so startup cannot hit
-     * native SIGSEGV/abort crashes before the user taps Play Game.
+     * Pure passive check across BOTH nativeLibraryDir AND APK zip entries (sourceDir / splitSourceDirs).
+     * Handles modern Android builds where extractNativeLibs=false keeps .so files compressed/unextracted
+     * inside base.apk! NEVER calls System.loadLibrary(), dlopen(), or retro_init().
      */
     fun inspectBundleStatus(context: Context): NativeCoreStatus {
         return try {
-            val nativeDir = context.applicationInfo.nativeLibraryDir
-            if (nativeDir.isNullOrBlank()) {
-                return NativeCoreStatus.Missing(
-                    reason = "Native library directory is unavailable on this device."
-                )
+            val hostName = "libdownhill_host.so"
+            val coreName = "libplay_libretro.so"
+            val appInfo = context.applicationInfo
+
+            var hostPresent = false
+            var corePresent = false
+
+            // 1. Check extracted nativeLibraryDir
+            val nativeDir = appInfo.nativeLibraryDir
+            if (!nativeDir.isNullOrBlank()) {
+                val dir = File(nativeDir)
+                hostPresent = File(dir, hostName).exists()
+                corePresent = File(dir, coreName).exists()
             }
-            val dir = File(nativeDir)
-            val hostPresent = File(dir, "libdownhill_host.so").exists()
-            val corePresent = File(dir, "libplay_libretro.so").exists()
+
+            // 2. Fallback: scan base.apk + split APKs for unextracted lib/<abi>/*.so entries
+            val foundInApk = mutableSetOf<String>()
+            if (!hostPresent || !corePresent) {
+                val apkPaths = buildList {
+                    if (!appInfo.sourceDir.isNullOrBlank()) add(appInfo.sourceDir)
+                    appInfo.splitSourceDirs?.forEach { if (!it.isNullOrBlank()) add(it) }
+                }
+                val supportedAbis = Build.SUPPORTED_ABIS.toSet()
+                for (path in apkPaths) {
+                    runCatching {
+                        ZipFile(path).use { zip ->
+                            val entries = zip.entries()
+                            while (entries.hasMoreElements()) {
+                                val name = entries.nextElement().name
+                                if (name.startsWith("lib/") && name.endsWith(".so")) {
+                                    val parts = name.split('/')
+                                    if (parts.size == 3) {
+                                        val abi = parts[1]
+                                        val soFile = parts[2]
+                                        if (soFile == hostName || soFile == coreName) {
+                                            foundInApk.add("$abi/$soFile")
+                                            if (supportedAbis.isEmpty() || abi in supportedAbis) {
+                                                if (soFile == hostName) hostPresent = true
+                                                if (soFile == coreName) corePresent = true
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             if (hostPresent && corePresent) {
                 NativeCoreStatus.Bundled(hostPresent = true, corePresent = true)
             } else {
                 val missing = buildList {
-                    if (!hostPresent) add("libdownhill_host.so")
-                    if (!corePresent) add("libplay_libretro.so")
+                    if (!hostPresent) add(hostName)
+                    if (!corePresent) add(coreName)
                 }.joinToString(", ")
+                val abiInfo = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
+                val extra = if (foundInApk.isNotEmpty()) {
+                    " Found in APK: ${foundInApk.joinToString()} (device ABI: $abiInfo)."
+                } else {
+                    " No Play! .so entries found in this APK (device ABI: $abiInfo)."
+                }
                 NativeCoreStatus.Missing(
-                    reason = "Missing native library ($missing). Build via GitHub Actions Android NDK + CMake (-DBUILD_LIBRETRO_CORE=ON) and install the arm64-v8a APK."
+                    reason = "Missing native library ($missing).$extra Build via GitHub Actions 'Build Downhill Native Android APK' and install its arm64-v8a artifact."
                 )
             }
         } catch (e: Exception) {
